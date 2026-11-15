@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { requireAdmin } from '@/lib/auth/require-admin';
 import OrdersList from '@/components/admin/OrdersList';
+import KitchenSheetDownload from '@/components/admin/KitchenSheetDownload';
 import type { Order } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
@@ -52,6 +53,8 @@ export default async function OrdersAdmin({ searchParams }: {
         Active orders appear first, with scheduled deliveries at the top. Select an order
         to see its meals, saved delivery details, and fulfillment progress. Awaiting-payment orders are included.
       </p>
+
+      <KitchenSheetDownload />
 
       <nav aria-label="Filter orders by status" className="mt-5 flex flex-wrap gap-2">
         {FILTERS.map((filter) => (

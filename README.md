@@ -74,6 +74,12 @@ Open <http://localhost:3000>. The chef dashboard is at
   allergen badges, and filter tags
 - **Weekly menus** — create a week, tick which meals you're cooking, publish it
 - **Orders** — move orders through packing → out for delivery → delivered
+- **Kitchen PDF** — in Admin → Orders, click **Download kitchen PDF** for one combined,
+  printable report of every order in **Needs attention**, across all list pages and
+  order types. Each order shows the customer, delivery date, dishes, quantities, and
+  saved portion labels/servings. Unpaid orders are included and labeled for review.
+  The report uses as many landscape Letter pages as needed, with continuing orders
+  labeled. Downloads require admin access and are not cached.
 - **Customers & glass** — see who holds how many containers, log returns, refund or hold
   deposits, mark containers as not returned
 
