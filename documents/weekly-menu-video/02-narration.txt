@@ -1,0 +1,1 @@
+First, sign in and open Admin, then Weekly Menus. Under Start a new menu week, choose the Monday date for your menu and click Add. Select that week from the Weeks list. If the week already exists, select it directly. Keep future menus in Draft until you’re ready: customers see the published menu with the latest week start date.

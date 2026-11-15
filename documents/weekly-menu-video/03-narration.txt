@@ -1,0 +1,1 @@
+Next, choose the dishes you’re cooking. Click Add beside each dish. The button changes to On the menu when it’s selected. Click it again to remove that dish. If a meal is missing from the list, open Admin, then Meals, and create it or make it visible. Return to your selected week and add it.

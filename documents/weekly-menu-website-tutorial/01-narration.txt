@@ -1,0 +1,1 @@
+Welcome to Netta’s Pantry. This tutorial shows the actual website and admin screens for publishing a weekly menu. We’ll choose a week, review dishes and subscription settings, and look at the publishing controls. This is a read only demonstration. We will not change a live menu or send customer emails.

@@ -1,0 +1,158 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:03.933
+Welcome to Netta’s Pantry. This tutorial shows the actual website and admin
+
+2
+00:00:03.933 --> 00:00:07.866
+screens for publishing a weekly menu. We’ll choose a week, review dishes
+
+3
+00:00:07.866 --> 00:00:11.800
+and subscription settings, and look at the publishing controls. This is a
+
+4
+00:00:11.800 --> 00:00:15.733
+read only demonstration. We will not change a live menu or send
+
+5
+00:00:15.733 --> 00:00:19.667
+customer emails.
+
+6
+00:00:21.000 --> 00:00:25.286
+First, sign in and open Admin, then Weekly Menus. Under Start a
+
+7
+00:00:25.286 --> 00:00:29.572
+new menu week, choose the Monday date for your menu and click
+
+8
+00:00:29.572 --> 00:00:33.859
+Add. Select that week from the Weeks list. If the week already
+
+9
+00:00:33.859 --> 00:00:38.145
+exists, select it directly. Keep future menus in Draft until you’re ready:
+
+10
+00:00:38.145 --> 00:00:42.432
+customers see the published menu with the latest week start date.
+
+11
+00:00:44.000 --> 00:00:47.640
+Next, choose the dishes you’re cooking. Click Add beside each dish. The
+
+12
+00:00:47.640 --> 00:00:51.281
+button changes to On the menu when it’s selected. Click it again
+
+13
+00:00:51.281 --> 00:00:54.922
+to remove that dish. If a meal is missing from the list,
+
+14
+00:00:54.922 --> 00:00:58.563
+open Admin, then Meals, and create it or make it visible. Return
+
+15
+00:00:58.563 --> 00:01:02.204
+to your selected week and add it.
+
+16
+00:01:04.000 --> 00:01:08.402
+Click Edit beside a meal to review its photo, description, and dietary
+
+17
+00:01:08.402 --> 00:01:12.805
+labels, including Vegetarian when appropriate. Check prices, sizes, and serving counts. Make
+
+18
+00:01:12.805 --> 00:01:17.207
+sure Show on the customer menu is checked, then click Save changes.
+
+19
+00:01:17.207 --> 00:01:21.610
+These edits update the meal in your library and any menus using
+
+20
+00:01:21.610 --> 00:01:26.012
+it, so review them carefully.
+
+21
+00:01:28.000 --> 00:01:32.617
+For a subscription dish, enable Available for subscription and select exactly one
+
+22
+00:01:32.617 --> 00:01:37.234
+active Standard subscription size. Enter a positive whole number for servings. Sides
+
+23
+00:01:37.234 --> 00:01:41.852
+fill side slots. Main Dishes, Breakfast and Brunch, Salads and Bowls, and
+
+24
+00:01:41.852 --> 00:01:46.469
+Soups and Stews fill entrée slots. Desserts and Uncategorized dishes are excluded
+
+25
+00:01:46.469 --> 00:01:51.087
+from subscriptions. For one time boxes, enable one time purchase for the
+
+26
+00:01:51.087 --> 00:01:55.704
+meal and its sizes, with valid servings and prices above zero. Save
+
+27
+00:01:55.704 --> 00:02:00.322
+your changes.
+
+28
+00:02:02.000 --> 00:02:06.551
+When everything is ready, choose a publishing option. Publish this week makes
+
+29
+00:02:06.551 --> 00:02:11.102
+the menu public without sending an email. Publish and Notify Customers opens
+
+30
+00:02:11.102 --> 00:02:15.653
+the announcement review. Review the email and recipient count, check the approval
+
+31
+00:02:15.653 --> 00:02:20.204
+box, and confirm sending. Announcements are sent once per week, so make
+
+32
+00:02:20.204 --> 00:02:24.755
+sure the menu is complete before confirming.
+
+33
+00:02:26.000 --> 00:02:30.302
+Finally, open This Week’s Menu on the customer site. Check both Weekly
+
+34
+00:02:30.302 --> 00:02:34.604
+subscription and One time box views. Confirm the intended dishes and sizes
+
+35
+00:02:34.604 --> 00:02:38.906
+appear. If a dish is missing, check that it’s visible, included in
+
+36
+00:02:38.906 --> 00:02:43.209
+the latest published week, and has an eligible size. For subscriptions, check
+
+37
+00:02:43.209 --> 00:02:47.511
+its category too. Changes may take about a minute to appear. Refresh
+
+38
+00:02:47.511 --> 00:02:51.813
+the page, or use Command, Shift, R on a Mac for a
+
+39
+00:02:51.813 --> 00:02:56.116
+full reload. Your menu is ready!
+
