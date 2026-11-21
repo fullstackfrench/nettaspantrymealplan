@@ -661,7 +661,7 @@ function OrderEditor({
         Price increases require an additional payment before changes are saved.
         Price reductions are refunded. Subscription orders must keep the same
         total number of meals, with half sides and half entrées.
-        Food orders must remain at least $55 before delivery fees and glass-container deposits.
+        Food orders must remain at least $45 before delivery fees and glass-container deposits.
       </p>
       <MealChoices
         meals={meals}

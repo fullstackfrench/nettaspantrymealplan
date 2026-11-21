@@ -11,9 +11,9 @@ function load(file, requires = {}) {
 }
 const minimum = load('src/lib/minimum-order.ts');
 const { assertSelectionMinimum } = load('src/lib/account/minimum-order.ts', { '../minimum-order': minimum });
-test('the food minimum accepts $55 exactly and rejects $54.99 and invalid totals', () => {
- for (const total of [0, 5499, -1, NaN, Infinity, 5500.5]) assert.equal(minimum.meetsOrderMinimum(total), false);
- for (const total of [5500, 8100, 10500, 16500]) assert.equal(minimum.meetsOrderMinimum(total), true);
+test('the food minimum accepts $45 exactly and rejects $44.99 and invalid totals', () => {
+ for (const total of [0, 4499, -1, NaN, Infinity, 4500.5]) assert.equal(minimum.meetsOrderMinimum(total), false);
+ for (const total of [4500, 5000, 5499, 5500, 8100, 10500, 16500]) assert.equal(minimum.meetsOrderMinimum(total), true);
 });
 function database({ price = 1000, original = [], fail = false } = {}) {
  return { from(table) {
@@ -52,8 +52,8 @@ test('historical subscriptions retain their saved recurring delivery and one-tim
  assert.equal(glass.price_data.recurring,undefined);
 });
 test('checkout minimum uses database prices instead of any browser amount', async () => {
- await assert.rejects(assertSelectionMinimum(database(), items(5)), /minimum food order/);
- await assertSelectionMinimum(database({ price: 1100 }), items(5));
+ await assert.rejects(assertSelectionMinimum(database(), items(4)), /minimum food order/);
+ await assertSelectionMinimum(database({ price: 900 }), items(5));
  await assert.rejects(assertSelectionMinimum(database({ fail: true }), items(6)), /verify meal prices/);
 });
 test('edits preserve original line prices only when the quantity is unchanged', async () => {
@@ -66,7 +66,7 @@ test('unknown sizes and invalid quantities do not pass the server check', async 
  await assert.rejects(assertSelectionMinimum(database(), [{ mealId: 'other', mealSizeId: 'size', quantity: 6 }]), /unavailable/);
 });
 test('existing Stripe checkouts cannot bypass the server food minimum', async () => {
- for (const subtotal of [5499, 5500]) {
+ for (const subtotal of [4499, 4500, 5000, 5499]) {
   let stripeCalls = 0;
   const q = { select() { return q; }, eq() { return q; }, single: async () => ({ error: null, data: {
    id: 'order', status: 'pending', subtotal_cents: subtotal, total_cents: 6500,
@@ -79,7 +79,7 @@ test('existing Stripe checkouts cannot bypass the server food minimum', async ()
     retrieve: async () => ({ status: 'open', url: 'https://checkout.example.test' }),
    } } }; } },
   });
-  if (subtotal < 5500) {
+  if (subtotal < 4500) {
    await assert.rejects(payments.createOrderCheckout('order', 'customer'), /minimum food order/);
    assert.equal(stripeCalls, 0);
   } else {
