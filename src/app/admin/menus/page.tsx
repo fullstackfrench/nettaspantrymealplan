@@ -2,17 +2,10 @@ import { createAdminClient } from '@/lib/supabase/server';
 import { createWeeklyMenu, toggleMenuPublished } from '../actions';
 import WeeklyMenuMeals from '@/components/admin/WeeklyMenuMeals';
 import MenuEmailPanel from '@/components/admin/MenuEmailPanel';
+import ResetOnSuccessForm from '@/components/admin/ResetOnSuccessForm';
 import type { Meal, WeeklyMenu } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
-
-/** Monday of the current week, as YYYY-MM-DD. */
-function nextMonday() {
-  const d = new Date();
-  const day = d.getDay();
-  d.setDate(d.getDate() + ((8 - day) % 7 || 7));
-  return d.toISOString().slice(0, 10);
-}
 
 export default async function MenusAdmin({
   searchParams,
@@ -41,21 +34,21 @@ export default async function MenusAdmin({
       <div>
         <h2 className="font-display text-2xl font-bold text-brand-plum">Weeks</h2>
 
-        <form action={createWeeklyMenu} className="admin-card mt-4 p-4">
+        <ResetOnSuccessForm action={createWeeklyMenu} className="admin-card mt-4 p-4">
           <label htmlFor="week-start" className="admin-label">Start a new menu week</label>
           <div className="mt-2 flex flex-col gap-2 min-[380px]:flex-row">
           <input
             id="week-start"
             type="date"
             name="week_start"
-            defaultValue={nextMonday()}
+            required
             className="admin-field mt-0 min-w-0 flex-1"
           />
           <button className="admin-primary-button shrink-0">
             Add
           </button>
           </div>
-        </form>
+        </ResetOnSuccessForm>
 
         <div className="mt-4 space-y-2">
           {menus.map((m) => (

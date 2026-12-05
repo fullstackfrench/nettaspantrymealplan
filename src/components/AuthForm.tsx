@@ -78,6 +78,9 @@ export default function AuthForm({
           'If an account exists for this email, a password-reset link is on its way.',
         );
       }
+      setEmail('');
+      setPassword('');
+      setName('');
     } catch (caught) {
       setError(
         caught instanceof Error

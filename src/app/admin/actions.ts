@@ -406,9 +406,11 @@ export async function toggleMealActive(formData: FormData) {
 export async function createWeeklyMenu(formData: FormData) {
   const supabase = await requireAdmin();
   const weekStart = formData.get('week_start') as string;
-  if (!weekStart) return;
-  await supabase.from('weekly_menus').insert({ week_start: weekStart });
+  if (!weekStart) return { error: 'Choose a week start date.' };
+  const { error } = await supabase.from('weekly_menus').insert({ week_start: weekStart });
+  if (error) return { error: 'Unable to add this menu week. Check whether it already exists.' };
   revalidatePath('/admin/menus');
+  return {};
 }
 
 export async function toggleMenuPublished(formData: FormData) {
@@ -454,33 +456,37 @@ export async function logContainerReturn(formData: FormData) {
   const customerId = formData.get('customer_id') as string;
   const quantity = toInt(formData.get('quantity')) ?? 0;
   const refund = formData.get('refund') === 'on';
-  if (!customerId || quantity <= 0) return;
+  if (!customerId || quantity <= 0) return { error: 'Enter the number of containers returned.' };
 
-  await supabase.from('container_events').insert({
+  const { error } = await supabase.from('container_events').insert({
     customer_id: customerId,
     kind: 'returned',
     quantity,
     deposit_delta_cents: refund ? -quantity * DEPOSIT_PER_CONTAINER_CENTS : 0,
     note: refund ? 'Returned — deposit refunded' : 'Returned — deposit held for next order',
   });
+  if (error) return { error: 'Unable to log the container return.' };
 
   revalidatePath('/admin/customers');
+  return {};
 }
 
 export async function logContainerLost(formData: FormData) {
   const supabase = await requireAdmin();
   const customerId = formData.get('customer_id') as string;
   const quantity = toInt(formData.get('quantity')) ?? 0;
-  if (!customerId || quantity <= 0) return;
+  if (!customerId || quantity <= 0) return { error: 'Enter the number of containers not returned.' };
 
   // Container is gone; the deposit is kept, which is exactly what it's for.
-  await supabase.from('container_events').insert({
+  const { error } = await supabase.from('container_events').insert({
     customer_id: customerId,
     kind: 'lost',
     quantity,
     deposit_delta_cents: -quantity * DEPOSIT_PER_CONTAINER_CENTS,
     note: 'Not returned — deposit forfeited',
   });
+  if (error) return { error: 'Unable to mark the containers as not returned.' };
 
   revalidatePath('/admin/customers');
+  return {};
 }

@@ -14,6 +14,7 @@ export default function MealSaveForm({ children, onSaved, onSavingChange }: {
   const errorRef = useRef<HTMLParagraphElement>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [resetKey, setResetKey] = useState(0);
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -34,6 +35,7 @@ export default function MealSaveForm({ children, onSaved, onSavingChange }: {
         });
         return;
       }
+      if (!formData.get('id')) setResetKey((key) => key + 1);
       if (onSaved) onSaved();
       else router.replace(`/admin/meals?saved=${formData.get('id') ? 'updated' : 'created'}`);
       router.refresh();
@@ -55,7 +57,7 @@ export default function MealSaveForm({ children, onSaved, onSavingChange }: {
     }} encType="multipart/form-data" aria-busy={saving} className="mt-6 space-y-5">
       {error && <p ref={errorRef} tabIndex={-1} role="alert" className="rounded-control bg-clay-100 p-3 text-sm text-brand-brick">{error}</p>}
       {saving && <p role="status" className="text-sm text-ink/70">Saving meal…</p>}
-      <fieldset disabled={saving} className="min-w-0 space-y-5">{children}</fieldset>
+      <fieldset key={resetKey} disabled={saving} className="min-w-0 space-y-5">{children}</fieldset>
     </form>
   );
 }

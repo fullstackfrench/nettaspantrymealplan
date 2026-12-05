@@ -1,6 +1,7 @@
 import { createAdminClient } from '@/lib/supabase/server';
 import { DEPOSIT_PER_CONTAINER_CENTS, formatCents } from '@/lib/constants';
 import { logContainerLost, logContainerReturn } from '../actions';
+import ResetOnSuccessForm from '@/components/admin/ResetOnSuccessForm';
 import type { Customer } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
@@ -86,7 +87,7 @@ export default async function CustomersAdmin() {
 
             {c.containers_out > 0 && (
               <div className="mt-5 grid gap-4 border-t border-brand-plum/10 pt-5 lg:grid-cols-[1fr_auto] lg:items-end">
-                <form action={logContainerReturn} className="grid gap-3 rounded-panel bg-moss-50/70 p-4 sm:grid-cols-[auto_minmax(180px,1fr)_auto] sm:items-end">
+                <ResetOnSuccessForm action={logContainerReturn} className="grid gap-3 rounded-panel bg-moss-50/70 p-4 sm:grid-cols-[auto_minmax(180px,1fr)_auto] sm:items-end">
                   <input type="hidden" name="customer_id" value={c.id} />
                   <div>
                     <label htmlFor={`return-${c.id}`} className="admin-label text-xs">Containers returned</label>
@@ -96,7 +97,7 @@ export default async function CustomersAdmin() {
                       type="number"
                       min={1}
                       max={c.containers_out}
-                      defaultValue={c.containers_out}
+                      required
                       className="admin-field w-full sm:w-24"
                     />
                   </div>
@@ -107,9 +108,9 @@ export default async function CustomersAdmin() {
                   <button className="inline-flex min-h-11 items-center justify-center rounded-full bg-moss-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-moss-700">
                     Log return
                   </button>
-                </form>
+                </ResetOnSuccessForm>
 
-                <form action={logContainerLost} className="grid grid-cols-[1fr_auto] items-end gap-2 rounded-panel bg-[#fff7f4] p-4 lg:min-w-[250px]">
+                <ResetOnSuccessForm action={logContainerLost} className="grid grid-cols-[1fr_auto] items-end gap-2 rounded-panel bg-[#fff7f4] p-4 lg:min-w-[250px]">
                   <input type="hidden" name="customer_id" value={c.id} />
                   <label htmlFor={`lost-${c.id}`} className="admin-label col-span-full text-xs">Not returned</label>
                   <input
@@ -118,13 +119,13 @@ export default async function CustomersAdmin() {
                     type="number"
                     min={1}
                     max={c.containers_out}
-                    defaultValue={1}
+                    required
                     className="admin-field mt-0 w-full"
                   />
                   <button className="admin-danger-action justify-center text-xs">
                     Mark not returned
                   </button>
-                </form>
+                </ResetOnSuccessForm>
               </div>
             )}
             </div>
