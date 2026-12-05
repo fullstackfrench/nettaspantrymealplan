@@ -61,6 +61,22 @@ test('email previews escape saved content and omit inactive or unavailable meals
   assert.throws(() => buildMenuEmailPreview('2026-11-02', false, [meal()], 'javascript:alert(1)'), /URL|configured/);
 });
 
+test('meal photos render as square thumbnails before the meal details', () => {
+  const chicken = { ...meal('Chicken'), image_url: '/meals/chicken.jpg?v=1&size=small' };
+  const pasta = { ...meal('Pasta'), image_url: 'https://images.example.com/pasta.jpg' };
+  const soup = { ...meal('Soup'), image_url: 'javascript:alert(1)' };
+  const stew = meal('Stew');
+  for (const mode of ['test', 'customer']) {
+    const { html, text } = buildMenuEmailPreview('2026-11-02', true, [chicken, pasta, soup, stew], 'https://example.com', mode);
+    assert.match(html, /<img src="https:\/\/example\.com\/meals\/chicken\.jpg\?v=1&amp;size=small" width="72" height="72"[^>]*><\/td><td valign="top"><h3[^>]*>Chicken<\/h3><p[^>]*>Prepared fresh\.<\/p><p[^>]*>Half \(serves 2\)/);
+    assert(html.includes('src="https://images.example.com/pasta.jpg"'));
+    assert.equal((html.match(/<img /g) || []).length, 2);
+    assert(html.includes('>Soup</h3>'));
+    assert(html.includes('>Stew</h3>'));
+    assert(!text.includes('chicken.jpg'));
+  }
+});
+
 function harness({ authorized = true, key = 'test-secret', verified = true, responseOk = true, networkFailure = false } = {}) {
   const fetches = [], reads = [];
   const admin = { userId, supabase: {

@@ -12,6 +12,18 @@ function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]!));
 }
 
+function mealPhotoUrl(imageUrl: Meal['image_url'], siteOrigin: string): string | null {
+  if (!imageUrl?.trim()) return null;
+  try {
+    const url = new URL(imageUrl, siteOrigin);
+    return (url.protocol === 'https:' || url.protocol === 'http:') && !url.username && !url.password
+      ? url.href
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 export function buildMenuEmailPreview(weekStart: string, published: boolean, meals: Meal[], siteUrl: string, mode: 'test' | 'customer' = 'test'): MenuEmailPreview {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(weekStart)) throw new Error('Choose a valid menu week.');
   const date = new Date(`${weekStart}T12:00:00Z`);
@@ -41,7 +53,11 @@ export function buildMenuEmailPreview(weekStart: string, published: boolean, mea
   const subject = `Fresh from Chef Netta: menu for ${weekLabel}`;
   const htmlMeals = groups.map((group) => `<h2 style="margin:28px 0 12px;color:#642550;font-family:Georgia,serif;font-size:24px">${group.title}</h2>${group.meals.map(mealSummary).map(({ meal, pricing }) => {
     const description = (meal.description ?? '').split('Estimated nutrition per person')[0].trim();
-    return `<div style="padding:14px 0;border-bottom:1px solid #e9dfd6"><h3 style="margin:0 0 6px;color:#642550;font-size:18px">${escapeHtml(meal.name)}</h3>${description ? `<p style="margin:0 0 8px;line-height:1.6;color:#49413d">${escapeHtml(description)}</p>` : ''}<p style="margin:0;font-size:14px;color:#642550">${escapeHtml(pricing)}</p></div>`;
+    const photoUrl = mealPhotoUrl(meal.image_url, url.origin);
+    const photoCell = photoUrl
+      ? `<td width="72" valign="top" style="padding-right:14px"><img src="${escapeHtml(photoUrl)}" width="72" height="72" alt="" style="display:block;width:72px;height:72px;object-fit:cover"></td>`
+      : '';
+    return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse"><tr><td style="padding:14px 0;border-bottom:1px solid #e9dfd6"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>${photoCell}<td valign="top"><h3 style="margin:0 0 6px;color:#642550;font-size:18px">${escapeHtml(meal.name)}</h3>${description ? `<p style="margin:0 0 8px;line-height:1.6;color:#49413d">${escapeHtml(description)}</p>` : ''}<p style="margin:0;font-size:14px;color:#642550">${escapeHtml(pricing)}</p></td></tr></table></td></tr></table>`;
   }).join('')}`).join('');
   const testNote = `Test email only${published ? '' : ' — this menu is still a draft'}. No customers receive this test. The ordering button opens the currently published menu.`;
   const footerText = mode === 'test' ? 'This is an administrator test. Customer announcements will include an unsubscribe link.' : 'Unsubscribe from menu announcements: {{{RESEND_UNSUBSCRIBE_URL}}}';
