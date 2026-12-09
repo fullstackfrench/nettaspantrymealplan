@@ -23,7 +23,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         <div className="flex flex-col gap-4 min-[420px]:flex-row min-[420px]:items-center min-[420px]:justify-between">
           <div>
             <h1 className="font-display text-3xl font-bold text-brand-plum sm:text-4xl">Chef dashboard</h1>
-            <p className="mt-2 text-sm text-ink/55">Meals, weekly menus, orders, customers, and reusable glass.</p>
+            <p className="mt-2 text-sm text-ink/55">Meals, weekly menus, orders, subscriptions, customers, and reusable glass.</p>
           </div>
         <form action={signOut}>
             <button className="admin-secondary-button">Sign out</button>
