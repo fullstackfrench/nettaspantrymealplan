@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
+import { SUBSCRIPTIONS_PATH } from '@/lib/account/subscription-policy';
 import { ORDER_CHANGE_POLICY } from '@/lib/account/policy';
 import { useCart } from '@/lib/cart';
 import { isInDeliveryArea, formatCents } from '@/lib/constants';
@@ -34,6 +35,23 @@ export default function CheckoutPage() {
   const [city, setCity] = useState('');
   const [notes, setNotes] = useState('');
   const [signedIn, setSignedIn] = useState(false);
+  const [subscriptionAccess, setSubscriptionAccess] = useState<{
+    verified: boolean; accountAction: string | null;
+  } | null>(null);
+  const [accessFailed, setAccessFailed] = useState(false);
+  const [checkoutRedirect, setCheckoutRedirect] = useState<string | null>(null);
+  useEffect(() => {
+    if (mode !== 'subscription') return;
+    let current = true;
+    fetch('/api/checkout', { cache: 'no-store' })
+      .then(async (response) => {
+        if (!response.ok) throw new Error('Unable to verify subscription access.');
+        const access = await response.json();
+        if (current) setSubscriptionAccess(access);
+      })
+      .catch(() => { if (current) setAccessFailed(true); });
+    return () => { current = false; };
+  }, [mode]);
   useEffect(() => {
     const client = createClient();
     client.auth.getUser().then(async ({ data: { user } }) => {
@@ -69,6 +87,17 @@ export default function CheckoutPage() {
   }>(null);
   const preparationKey = useRef<string | null>(null);
 
+  if (mode === 'subscription' && (subscriptionAccess?.accountAction || checkoutRedirect === SUBSCRIPTIONS_PATH)) {
+    return (
+      <div className="mx-auto max-w-2xl px-6 py-24 text-center">
+        <h1 className="font-display text-2xl font-bold">You already have a subscription</h1>
+        <Link href={SUBSCRIPTIONS_PATH} className="admin-secondary-button mt-6">
+          {subscriptionAccess?.accountAction ?? 'Manage subscription'}
+        </Link>
+      </div>
+    );
+  }
+
   if (totalMeals === 0) {
     return (
       <div className="mx-auto max-w-2xl px-6 py-24 text-center">
@@ -93,8 +122,12 @@ export default function CheckoutPage() {
     email.includes('@') &&
     isInDeliveryArea(zip);
 
+  const subscriptionSignInRequired = mode === 'subscription' && subscriptionAccess?.verified === false;
+  const subscriptionAccessPending = mode === 'subscription' && !subscriptionAccess && !accessFailed;
+  const subscriptionCheckoutUnavailable = subscriptionSignInRequired || subscriptionAccessPending;
+
   async function prepareOrder() {
-    if (submitting || prepared || incomplete || belowMinimum || !orderingOpen || !contactComplete) return;
+    if (submitting || prepared || subscriptionCheckoutUnavailable || incomplete || belowMinimum || !orderingOpen || !contactComplete) return;
     setSubmitting(true);
     setError(null);
     preparationKey.current ??= crypto.randomUUID();
@@ -127,6 +160,9 @@ export default function CheckoutPage() {
       const result = await response.json();
       if (!response.ok) {
         if (response.status < 500) preparationKey.current = null;
+        if (result.redirect === SUBSCRIPTIONS_PATH || result.redirect === '/account#orders' || result.redirect === '/login?redirect=/checkout') {
+          setCheckoutRedirect(result.redirect);
+        }
         throw new Error(result.error ?? 'Unable to prepare this order.');
       }
       setPrepared(result);
@@ -189,7 +225,7 @@ export default function CheckoutPage() {
         <p className="mt-6 rounded-control bg-cream p-4 text-sm">
           {ORDER_CHANGE_POLICY}
         </p>
-        {!signedIn && (
+        {!signedIn && mode === 'one_time' && (
           <p className="mt-4 text-sm">
             You can check out as a guest, or{' '}
             <Link href="/login?redirect=/checkout" className="underline">
@@ -298,6 +334,14 @@ export default function CheckoutPage() {
         {error && (
           <p className="mt-4 rounded-xl bg-clay-100 p-3 text-sm text-clay-500">
             {error}
+            {checkoutRedirect === '/account#orders' && (
+              <> <Link href={checkoutRedirect} className="underline">Review existing checkout</Link></>
+            )}
+          </p>
+        )}
+        {(subscriptionSignInRequired || checkoutRedirect === '/login?redirect=/checkout') && (
+          <p className="mt-4 text-sm">
+            <Link href="/login?redirect=/checkout" className="underline">Sign in with a verified email</Link> to start a subscription.
           </p>
         )}
         {prepared ? (
@@ -315,7 +359,7 @@ export default function CheckoutPage() {
           <button
             type="button"
             onClick={prepareOrder}
-            disabled={submitting || incomplete || belowMinimum || !orderingOpen || !contactComplete}
+            disabled={submitting || subscriptionCheckoutUnavailable || incomplete || belowMinimum || !orderingOpen || !contactComplete}
             className="mt-6 min-h-12 w-full rounded-full bg-brand-plum px-6 py-3 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-40"
           >
             {submitting ? 'Preparing payment…' : 'Continue to secure payment'}

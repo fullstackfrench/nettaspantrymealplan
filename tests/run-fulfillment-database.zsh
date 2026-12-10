@@ -23,7 +23,9 @@ for file in tests/fulfillment-bootstrap.sql supabase/schema.sql \
   tests/fulfillment-legacy-fixtures.sql \
   supabase/migrations/20261027_order_fulfillment.sql \
   tests/fulfillment-database.sql \
-  tests/fixed-sales-tax.sql tests/subscription-mix-database.sql tests/holiday-orders.sql; do
+  tests/fixed-sales-tax.sql tests/subscription-mix-database.sql tests/holiday-orders.sql \
+  supabase/migrations/20261208_subscription_checkout_guard.sql \
+  tests/subscription-checkout-guard.sql; do
   print "Checking $file"
   psql -h /private/tmp -p 55443 -d "$test_db" -v ON_ERROR_STOP=1 -f "$file"
 done

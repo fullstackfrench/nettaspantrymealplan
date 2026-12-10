@@ -5,6 +5,8 @@ import { revalidatePath } from 'next/cache';
 import { accountContext, siteOrigin, stripeClient } from '@/lib/account/server';
 import { createOrderCheckout, settleOrderChange } from '@/lib/account/payments';
 import { normalizeDeliveryZip, isInDeliveryArea } from '@/lib/constants';
+import { reconcileCustomerSubscriptions } from '@/lib/account/stripe-subscriptions';
+import { EXISTING_SUBSCRIPTION_MESSAGE, TERMINAL_SUBSCRIPTION_STATUSES } from '@/lib/account/subscription-policy';
 import { assertSelectionMinimum } from '@/lib/account/minimum-order';
 
 function message(error: unknown) {
@@ -66,6 +68,9 @@ export async function changeOrder(form: FormData) {
       .single();
     if (error || !order) throw new Error('Order not found.');
     const operation = String(form.get('operation'));
+    if (order.status === 'pending' && order.order_type === 'subscription') {
+      throw new Error('Continue your subscription checkout from your account.');
+    }
     if (operation === 'edit' && order.order_type === 'one_time') {
       const items = JSON.parse(String(form.get('items'))) as { meal_id: string; meal_size_id: string; quantity: number }[];
       if (!Array.isArray(items)) throw new Error('Invalid meal selection.');
@@ -136,7 +141,13 @@ export async function retryOrderChange(changeId: string) {
 }
 export async function payOrder(id: string) {
   try {
-    const { customer } = await accountContext();
+    const { admin, user, customer } = await accountContext();
+    const order = await admin.from('orders').select('order_type').eq('id', id).eq('customer_id', customer.id).single();
+    check(order);
+    if (order.data?.order_type === 'subscription' && (!user.email ||
+      await reconcileCustomerSubscriptions(admin, stripeClient(), customer, user.email.trim().toLowerCase()))) {
+      throw new Error(EXISTING_SUBSCRIPTION_MESSAGE);
+    }
     return { url: await createOrderCheckout(id, customer.id) };
   } catch (error) {
     return { error: message(error) };
@@ -144,7 +155,7 @@ export async function payOrder(id: string) {
 }
 export async function manageSubscription(form: FormData) {
   try {
-    const { customer, admin } = await accountContext();
+    const { customer, admin, user } = await accountContext();
     const { data: sub, error } = await admin
       .from('subscriptions')
       .select('*')
@@ -180,6 +191,12 @@ export async function manageSubscription(form: FormData) {
       });
       values = { status: 'paused', resumes_at: null };
     } else if (operation === 'resume') {
+      if (!user.email) throw new Error('Verify your email before resuming your subscription.');
+      await reconcileCustomerSubscriptions(admin, stripe, customer, user.email.trim().toLowerCase());
+      const other = await admin.from('subscriptions').select('id').eq('customer_id', customer.id)
+        .neq('id', sub.id).not('status', 'in', `(${TERMINAL_SUBSCRIPTION_STATUSES.join(',')})`).limit(1);
+      check(other);
+      if (other.data?.length) throw new Error('Another subscription can still bill or resume. Contact Chef Netta to review your subscriptions.');
       await stripe.subscriptions.update(remote.id, {
         pause_collection: '',
         cancel_at_period_end: false,

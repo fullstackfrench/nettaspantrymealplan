@@ -8,7 +8,7 @@ export async function transitionAdminFulfillment(id: string, status: string, kin
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) throw new Error('Invalid order.');
   if (!['packed', 'delivered', 'canceled'].includes(status)) throw new Error('Invalid fulfillment action.');
   if (status === 'canceled' && kind === 'weekly') {
-    const current = await supabase.from('orders').select('status,payment_status,stripe_checkout_session_id,stripe_payment_intent_id').eq('id', id).single();
+    const current = await supabase.from('orders').select('status,order_type,payment_status,stripe_checkout_session_id,stripe_payment_intent_id').eq('id', id).single();
     if (current.error || !current.data) throw new Error('Order not found.');
     if (current.data.status !== 'canceled') {
       if (!['unpaid', 'failed'].includes(current.data.payment_status)) throw new Error('Paid or processing orders must use the existing cancellation and refund process.');
@@ -20,6 +20,8 @@ export async function transitionAdminFulfillment(id: string, status: string, kin
         const session = await stripe.checkout.sessions.retrieve(sessionId);
         if (session.status === 'complete' || session.payment_status === 'paid') throw new Error('Payment is processing. Refresh the order before canceling.');
         if (session.status === 'open') await stripe.checkout.sessions.expire(session.id);
+      } else if (current.data.order_type === 'subscription') {
+        throw new Error('Subscription checkout is being confirmed. Review it before canceling the order.');
       }
     }
   }

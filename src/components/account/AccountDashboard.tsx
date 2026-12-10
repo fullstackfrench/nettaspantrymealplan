@@ -18,6 +18,7 @@ import {
   orderChangeDeadline,
   ORDER_CHANGE_POLICY,
 } from '@/lib/account/policy';
+import { holdsSubscriptionSlot } from '@/lib/account/subscription-policy';
 import { getSubscriptionKind, subscriptionMix } from '@/lib/subscription-mix';
 import { getAvailableMealSizes } from '@/lib/meal-availability';
 import { formatCents } from '@/lib/constants';
@@ -49,6 +50,7 @@ type Change = { id: string; order_id: string; status: string };
 type AccountSubscription = Subscription & {
   cancel_at_period_end?: boolean;
   resumes_at?: string | null;
+  stripe_discovered?: boolean;
 };
 
 export default function AccountDashboard({
@@ -165,7 +167,7 @@ export default function AccountDashboard({
           Change password
         </Link>
       </section>
-      <section>
+      <section id="orders" className="scroll-mt-24">
         <h2 className="font-display text-2xl text-brand-plum">Your orders</h2>
         <div className="my-4 flex gap-3">
           {(['current', 'past'] as const).map((value) => (
@@ -338,8 +340,13 @@ export default function AccountDashboard({
           })}
         </div>
       </section>
-      <section>
+      <section id="subscriptions" className="scroll-mt-24">
         <h2 className="font-display text-2xl text-brand-plum">Subscriptions</h2>
+        {subscriptions.filter((sub) => holdsSubscriptionSlot(sub.status)).length > 1 && (
+          <p className="mt-4 rounded-control bg-amber-100 p-3 text-sm text-amber-900">
+            More than one subscription can still bill or resume. Contact Chef Netta to confirm which plan to keep.
+          </p>
+        )}
         {subscriptions.length === 0 && (
           <p className="admin-empty-state mt-4">
             You have no subscriptions yet.{' '}
@@ -352,7 +359,7 @@ export default function AccountDashboard({
           {subscriptions.map((sub) => (
             <div key={sub.id} className="admin-card space-y-4 p-5">
               <h3 className="font-bold text-brand-plum">
-                {sub.plan_name_snapshot || `${sub.plan_size} meals per week`}
+                {sub.plan_name_snapshot || (sub.plan_size ? `${sub.plan_size} meals per week` : 'Stripe subscription')}
               </h3>
               <p className="text-sm">
                 {sub.status}
@@ -361,7 +368,10 @@ export default function AccountDashboard({
                 {sub.cancel_at_period_end &&
                   ' · Ends after the current billing period'}
               </p>
-              {sub.status !== 'canceled' && (
+              {sub.stripe_discovered && (
+                <p className="text-sm">Contact Chef Netta to link this Stripe subscription to your meal orders.</p>
+              )}
+              {holdsSubscriptionSlot(sub.status) && !sub.stripe_discovered && (
                 <>
                   <div className="flex flex-wrap gap-2">
                     {(sub.status === 'paused' || sub.cancel_at_period_end

@@ -1,33 +1,39 @@
 'use client';
 
+import Link from 'next/link';
+import { SUBSCRIPTIONS_PATH } from '@/lib/account/subscription-policy';
 import { useEffect } from 'react';
 import { formatCents } from '@/lib/constants';
 import { useCart } from '@/lib/cart';
 import type { PublicSubscriptionPlan } from '@/lib/types';
 
-export default function PlanPicker({ plans }: { plans: PublicSubscriptionPlan[] }) {
+export default function PlanPicker({ plans, subscriptionAction }: { plans: PublicSubscriptionPlan[]; subscriptionAction?: string | null }) {
   const { mode, changeMode, selectedPlan, selectPlan } = useCart();
 
   useEffect(() => {
-    if (plans.length === 0) return;
+    if (subscriptionAction || plans.length === 0) return;
     const stillActive = selectedPlan && plans.some((plan) => plan.id === selectedPlan.id);
     if (!stillActive) {
       const preferred = plans.find((plan) => plan.code === 'weekly-8') ?? plans[0];
       selectPlan(preferred);
     }
-  }, [plans, selectedPlan, selectPlan]);
+  }, [plans, selectedPlan, selectPlan, subscriptionAction]);
 
   return (
     <section className="rounded-panel border border-brand-plum/10 bg-white p-4 shadow-soft sm:p-6" aria-labelledby="order-style-heading">
       <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
         <div><h2 id="order-style-heading" className="font-display text-xl font-bold text-brand-plum">How are you filling your table?</h2></div>
         <div className="flex flex-wrap items-center gap-2">
-        <ModeTab active={mode === 'subscription'} onClick={() => changeMode('subscription')}>Weekly subscription</ModeTab>
+        {subscriptionAction ? (
+          <Link className="admin-secondary-button" href={SUBSCRIPTIONS_PATH}>{subscriptionAction}</Link>
+        ) : (
+          <ModeTab active={mode === 'subscription'} onClick={() => changeMode('subscription')}>Weekly subscription</ModeTab>
+        )}
         <ModeTab active={mode === 'one_time'} onClick={() => changeMode('one_time')}>One-time box</ModeTab>
         </div>
       </div>
 
-      {mode === 'subscription' ? (
+      {mode === 'subscription' && !subscriptionAction ? (
         <>
           <p className="mt-5 text-sm text-ink/60">Choose a plan with half sides and half entrées. Skip or cancel any week.</p>
           {plans.length === 0 ? (

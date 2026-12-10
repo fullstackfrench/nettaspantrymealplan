@@ -5,6 +5,13 @@ import { siteOrigin, stripeClient } from './server';
 import { assertWeeklyOrderingOpen } from './ordering-policy';
 import { assertOrderMinimum } from '@/lib/minimum-order';
 import { ensureSalesTaxRate } from '@/lib/stripe-sales-tax';
+import {
+  closeExpiredSubscriptionCheckout,
+  recoverSubscriptionCheckout,
+  subscriptionCheckoutTiming,
+  SubscriptionCheckoutExpired,
+} from './subscription-checkout';
+import { EXISTING_SUBSCRIPTION_MESSAGE, holdsSubscriptionSlot, TERMINAL_SUBSCRIPTION_STATUSES } from './subscription-policy';
 import { orderTaxCents, salesTaxCents } from '@/lib/sales-tax';
 
 export async function createOrderCheckout(
@@ -23,39 +30,91 @@ export async function createOrderCheckout(
   if (error || !order || order.status !== 'pending' || order.customer_change_id)
     throw new Error('This order is not available for payment.');
   assertOrderMinimum(order.subtotal_cents);
-  await assertWeeklyOrderingOpen(admin, order.week_start);
+  const recurring = order.order_type === 'subscription';
+  if (!recurring) await assertWeeklyOrderingOpen(admin, order.week_start);
   const stripe = stripeClient();
-  const taxRate = order.tax_rate_bps ? await ensureSalesTaxRate(stripe) : null;
-  if (order.stripe_checkout_session_id) {
-    const existing = await stripe.checkout.sessions.retrieve(
-      order.stripe_checkout_session_id,
-    );
-    if (existing.status === 'open' && existing.url) return existing.url;
-    if (existing.status === 'complete')
-      throw new Error(
-        'Payment was received. Please refresh your account shortly.',
-      );
+  if (recurring) {
+    const [subscriptions, pending] = await Promise.all([
+      admin.from('subscriptions').select('id').eq('customer_id', customerId)
+        .not('status', 'in', `(${TERMINAL_SUBSCRIPTION_STATUSES.join(',')})`).limit(1),
+      admin.from('orders').select('id').eq('customer_id', customerId)
+        .eq('order_type', 'subscription').eq('status', 'pending').limit(2),
+    ]);
+    if (subscriptions.error || pending.error) throw subscriptions.error ?? pending.error;
+    if (subscriptions.data.length) throw new Error(EXISTING_SUBSCRIPTION_MESSAGE);
+    if (pending.data.length !== 1 || pending.data[0].id !== order.id) {
+      throw new Error('Your subscription checkout needs review. Please contact Chef Netta.');
+    }
   }
+  const timing = recurring && order.subscription_checkout_guarded_at
+    ? subscriptionCheckoutTiming(order.subscription_checkout_guarded_at) : null;
+  const existingId = order.stripe_checkout_session_id ||
+    (order.stripe_payment_intent_id?.startsWith('cs_') ? order.stripe_payment_intent_id : null);
+  if (existingId) {
+    const existing = await stripe.checkout.sessions.retrieve(
+      existingId,
+    );
+    if (existing.status === 'open' && existing.url) {
+      if (recurring) await assertWeeklyOrderingOpen(admin, order.week_start);
+      return existing.url;
+    }
+    if (existing.status === 'complete') {
+      const subscriptionId = typeof existing.subscription === 'string' ? existing.subscription : existing.subscription?.id;
+      if (recurring && existing.payment_status === 'unpaid' && subscriptionId) {
+        const remote = await stripe.subscriptions.retrieve(subscriptionId);
+        if (!holdsSubscriptionSlot(remote.status)) {
+          await closeExpiredSubscriptionCheckout(admin, order.id, order.stripe_checkout_session_id);
+          throw new SubscriptionCheckoutExpired();
+        }
+      }
+      throw new Error('Payment is being confirmed. Please refresh your account shortly.');
+    }
+    if (recurring && existing.status === 'expired') {
+      await closeExpiredSubscriptionCheckout(admin, order.id, order.stripe_checkout_session_id);
+      throw new SubscriptionCheckoutExpired();
+    }
+  }
+  const pastCreationWindow = recurring && (!timing || Date.now() / 1000 >= timing.createUntil);
+  const recovered = pastCreationWindow
+    ? await recoverSubscriptionCheckout(stripe, order)
+    : null;
+  if (pastCreationWindow && !recovered) {
+    if (timing && Date.now() / 1000 < timing.expiresAt) {
+      throw new Error('Checkout is still being confirmed. Please try again shortly.');
+    }
+    await closeExpiredSubscriptionCheckout(admin, order.id, null);
+    throw new SubscriptionCheckoutExpired();
+  }
+  if (recovered?.status === 'expired') {
+    await closeExpiredSubscriptionCheckout(admin, order.id, null);
+    throw new SubscriptionCheckoutExpired();
+  }
+  if (recurring && recovered?.status !== 'complete') await assertWeeklyOrderingOpen(admin, order.week_start);
+  const taxRate = order.tax_rate_bps ? await ensureSalesTaxRate(stripe) : null;
   const { data: customer, error: customerError } = await admin
     .from('customers')
     .select('*')
     .eq('id', customerId)
     .single();
   if (customerError || !customer) throw new Error('Customer not found.');
-  const recurring = order.order_type === 'subscription';
+  if (recurring && !customer.auth_user_id) throw new Error('Verify your email before starting a subscription.');
+  const checkoutCustomerId = recurring ? order.subscription_checkout_customer_id : reuseCustomer && customer.stripe_customer_id;
   let planPrice: string | null = null;
-  if (recurring && order.subscription_plan_id) {
+  if (!recovered && recurring && order.subscription_plan_id) {
     const configured = await ensurePlanPrice(order.subscription_plan_id);
     if (configured.plan.price_cents === order.subtotal_cents)
       planPrice = configured.priceId;
   }
-  const session = await stripe.checkout.sessions.create(
+  if (timing && !recovered && Date.now() / 1000 >= timing.createUntil) {
+    throw new Error('Checkout is still being confirmed. Please try again shortly.');
+  }
+  const session = recovered ?? await stripe.checkout.sessions.create(
     {
       mode: recurring ? 'subscription' : 'payment',
-      ...(reuseCustomer && customer.stripe_customer_id
-        ? { customer: customer.stripe_customer_id }
+      ...(checkoutCustomerId
+        ? { customer: checkoutCustomerId }
         : {
-            customer_email: customer.email,
+            customer_email: recurring ? order.contact_email : customer.email,
             ...(recurring ? {} : { customer_creation: 'always' as const }),
           }),
       line_items: [
@@ -108,11 +167,14 @@ export async function createOrderCheckout(
             },
           }
         : {}),
-      success_url: `${siteOrigin()}${successPath}`,
+      ...(timing ? { expires_at: timing.expiresAt } : {}),
+      success_url: `${siteOrigin()}${recurring ? `/checkout/success?order=${order.id}` : successPath}`,
       cancel_url: `${siteOrigin()}/checkout`,
     },
     {
-      idempotencyKey: `order-checkout:${order.id}:${order.total_cents}:${order.stripe_checkout_session_id || 'initial'}`,
+      idempotencyKey: recurring
+        ? `subscription-checkout:${order.id}`
+        : `order-checkout:${order.id}:${order.total_cents}:${order.stripe_checkout_session_id || 'initial'}`,
     },
   );
   const base = order.subtotal_cents + (order.glass_fee_cents ?? 0) + (order.deposit_cents ?? 0) + (order.delivery_fee_cents ?? 0);
@@ -126,8 +188,11 @@ export async function createOrderCheckout(
       checkout_expires_at: new Date(session.expires_at * 1000).toISOString(),
       ...(taxRate ? { tax_cents: session.total_details!.amount_tax, total_cents: session.amount_total } : {}),
     })
-    .eq('id', order.id);
+    .eq('id', order.id)
+    .eq('status', 'pending');
   if (update.error) throw update.error;
+  if (session.status === 'complete')
+    throw new Error('Payment was received. Please refresh your account shortly.');
   if (!session.url) throw new Error('Unable to open payment checkout.');
   return session.url;
 }

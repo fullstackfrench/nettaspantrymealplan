@@ -2,6 +2,9 @@ import { NextResponse } from 'next/server';
 import Stripe from 'stripe';
 import { revalidatePath } from 'next/cache';
 import { createAdminClient } from '@/lib/supabase/server';
+import { closeExpiredSubscriptionCheckout } from '@/lib/account/subscription-checkout';
+import { reconcileStripeSubscription } from '@/lib/account/stripe-subscriptions';
+import { orderTaxCents, salesTaxCents } from '@/lib/sales-tax';
 import { stripeClient } from '@/lib/account/server';
 export const runtime = 'nodejs';
 function id(value: string | { id: string } | null | undefined) {
@@ -82,16 +85,31 @@ export async function POST(request: Request) {
         } else if (session.metadata?.order_id) {
           const order = await admin
             .from('orders')
-            .select('id,total_cents')
+            .select('id,total_cents,order_type,subtotal_cents,glass_fee_cents,deposit_cents,delivery_fee_cents,tax_rate_bps,stripe_checkout_session_id')
             .eq('id', session.metadata.order_id)
             .single();
           check(order);
-          if (
-            !order.data ||
-            session.currency !== 'usd' ||
-            session.amount_total !== order.data.total_cents
-          )
+          if (!order.data || session.currency !== 'usd')
             throw new Error('Payment amount does not match order.');
+          const pendingStripeWrite = session.mode === 'subscription' &&
+            order.data.order_type === 'subscription' && !order.data.stripe_checkout_session_id;
+          if (pendingStripeWrite && session.amount_total !== order.data.total_cents) {
+            const amounts = [order.data.subtotal_cents, order.data.glass_fee_cents ?? 0,
+              order.data.deposit_cents ?? 0, order.data.delivery_fee_cents ?? 0];
+            const base = amounts.reduce((total, amount) => total + amount, 0);
+            const tax = session.total_details?.amount_tax;
+            if (!order.data.tax_rate_bps || session.amount_subtotal !== base || tax == null ||
+              ![salesTaxCents(base), orderTaxCents(amounts)].includes(tax) || session.amount_total !== base + tax) {
+              throw new Error('Payment amount does not match order.');
+            }
+            check(await admin.from('orders').update({
+              stripe_checkout_session_id: session.id,
+              tax_cents: tax,
+              total_cents: session.amount_total,
+            }).eq('id', order.data.id).eq('status', 'pending').is('stripe_checkout_session_id', null));
+          } else if (session.amount_total !== order.data.total_cents) {
+            throw new Error('Payment amount does not match order.');
+          }
           const subscription = session.subscription
             ? await stripe.subscriptions.retrieve(id(session.subscription)!)
             : null;
@@ -117,6 +135,7 @@ export async function POST(request: Request) {
                 : null,
             }),
           );
+          if (subscription) await reconcileStripeSubscription(admin, stripe, subscription);
         }
       }
     } else if (event.type === 'invoice.paid') {
@@ -128,72 +147,43 @@ export async function POST(request: Request) {
         invoice.billing_reason !== 'subscription_create'
       ) {
         const remote = await stripe.subscriptions.retrieve(id(invoice.subscription)!);
-        let deliveryCents = 0;
-        const lines = await stripe.invoices.listLineItems(invoice.id, { limit: 100 });
-        for (const line of lines.data) {
-          const productRef = line.price?.product;
-          const product = typeof productRef === 'string' ? await stripe.products.retrieve(productRef) : productRef;
-          if (product && !product.deleted && product.metadata?.charge_type === 'delivery') deliveryCents += line.amount;
+        const local = await admin.from('subscriptions').select('stripe_discovered')
+          .eq('stripe_subscription_id', remote.id).maybeSingle();
+        check(local);
+        if (local.data?.stripe_discovered && remote.metadata.order_id) {
+          throw new Error('Subscription checkout is still being confirmed; retry invoice.');
         }
-        check(
-          await admin.rpc('record_customer_subscription_invoice', {
-            p_invoice_id: invoice.id,
-            p_stripe_subscription_id: id(invoice.subscription),
-            p_payment_intent_id: id(invoice.payment_intent),
-            p_amount: invoice.amount_paid,
-            p_tax_cents: invoice.total_tax_amounts.reduce((sum, tax) => sum + tax.amount, 0),
-            p_delivery_cents: deliveryCents,
-            p_tax_rate_bps: remote.metadata.sales_tax_bps === '825' ? 825 : 0,
-          }),
-        );
+        // Stripe-only subscriptions have no storefront order or meal selection.
+        if (!local.data?.stripe_discovered) {
+          let deliveryCents = 0;
+          const lines = await stripe.invoices.listLineItems(invoice.id, { limit: 100 });
+          for (const line of lines.data) {
+            const productRef = line.price?.product;
+            const product = typeof productRef === 'string' ? await stripe.products.retrieve(productRef) : productRef;
+            if (product && !product.deleted && product.metadata?.charge_type === 'delivery') deliveryCents += line.amount;
+          }
+          check(
+            await admin.rpc('record_customer_subscription_invoice', {
+              p_invoice_id: invoice.id,
+              p_stripe_subscription_id: id(invoice.subscription),
+              p_payment_intent_id: id(invoice.payment_intent),
+              p_amount: invoice.amount_paid,
+              p_tax_cents: invoice.total_tax_amounts.reduce((sum, tax) => sum + tax.amount, 0),
+              p_delivery_cents: deliveryCents,
+              p_tax_rate_bps: remote.metadata.sales_tax_bps === '825' ? 825 : 0,
+            }),
+          );
+        }
       }
     } else if (
+      event.type === 'customer.subscription.created' ||
       event.type === 'customer.subscription.updated' ||
       event.type === 'customer.subscription.deleted'
     ) {
-      const remote = event.data.object as Stripe.Subscription;
-      const status =
-        remote.status === 'canceled'
-          ? 'canceled'
-          : remote.pause_collection
-            ? 'paused'
-            : remote.status === 'active' || remote.status === 'trialing'
-              ? 'active'
-              : remote.status;
-      const values: Record<string, unknown> = {
-        status,
-        cancel_at_period_end: remote.cancel_at_period_end,
-        resumes_at: remote.pause_collection?.resumes_at
-          ? new Date(remote.pause_collection.resumes_at * 1000).toISOString()
-          : null,
-      };
-      const price = remote.items.data[0]?.price;
-      if (price) {
-        const plan = await admin
-          .from('subscription_plans')
-          .select('*')
-          .eq('current_stripe_price_id', price.id)
-          .maybeSingle();
-        check(plan);
-        if (plan.data)
-          Object.assign(values, {
-            subscription_plan_id: plan.data.id,
-            plan_size: plan.data.included_credits,
-            included_credits_snapshot: plan.data.included_credits,
-            plan_code_snapshot: plan.data.code,
-            plan_name_snapshot: plan.data.name,
-            price_cents_snapshot: plan.data.price_cents,
-            billing_interval_snapshot: plan.data.billing_interval,
-            billing_interval_count_snapshot: plan.data.billing_interval_count,
-            stripe_price_id: price.id,
-          });
-      }
-      check(
-        await admin
-          .from('subscriptions')
-          .update(values)
-          .eq('stripe_subscription_id', remote.id),
-      );
+      const incoming = event.data.object as Stripe.Subscription;
+      const remote = event.type === 'customer.subscription.deleted'
+        ? incoming : await stripe.subscriptions.retrieve(incoming.id);
+      await reconcileStripeSubscription(admin, stripe, remote);
     } else if (
       event.type === 'checkout.session.expired' ||
       event.type === 'checkout.session.async_payment_failed'
@@ -208,6 +198,11 @@ export async function POST(request: Request) {
             .eq('id', session.metadata.order_change_id)
             .eq('stripe_checkout_session_id', session.id),
         );
+      } else if (session.metadata?.order_id && session.mode === 'subscription') {
+        if (event.type === 'checkout.session.expired') {
+          await closeExpiredSubscriptionCheckout(admin, session.metadata.order_id, session.id);
+          await closeExpiredSubscriptionCheckout(admin, session.metadata.order_id, null);
+        }
       } else if (session.metadata?.order_id) {
         check(await admin.from('orders').update({ status: 'canceled', fulfillment_status: 'canceled' })
           .eq('id', session.metadata.order_id).eq('stripe_checkout_session_id', session.id)

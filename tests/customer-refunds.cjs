@@ -168,7 +168,7 @@ test('discarded changes cannot trigger another refund or payment', async () => {
 });
 
 test('an edit below the food minimum cannot trigger a payment or refund', async () => {
-  const s = scenario({ newTotal: 5499 });
+  const s = scenario({ newTotal: 4499 });
   await assert.rejects(s.settle(), /minimum food order/);
   assert.equal(s.counts().refundCalls, 0);
   assert.equal(s.counts().finalizeCalls, 0);

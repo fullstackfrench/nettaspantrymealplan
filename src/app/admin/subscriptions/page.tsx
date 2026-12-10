@@ -1,3 +1,6 @@
+import ResetOnSuccessForm from '@/components/admin/ResetOnSuccessForm';
+import { TERMINAL_SUBSCRIPTION_STATUSES } from '@/lib/account/subscription-policy';
+import { reconcileSubscriptions } from './actions';
 import { formatOrderDate } from '@/lib/admin/order-details';
 import { requireAdmin } from '@/lib/auth/require-admin';
 import { formatCents } from '@/lib/constants';
@@ -7,13 +10,14 @@ export const dynamic = 'force-dynamic';
 
 const PAGE_SIZE = 500;
 
-type ActiveSubscription = Pick<Subscription,
+type BillingSubscription = Pick<Subscription,
   'id' | 'customer_id' | 'plan_size' | 'plan_name_snapshot' |
   'included_credits_snapshot' | 'price_cents_snapshot' |
   'billing_interval_snapshot' | 'billing_interval_count_snapshot' |
-  'stripe_subscription_id' | 'created_at'
+  'stripe_subscription_id' | 'created_at' | 'status'
 > & {
   cancel_at_period_end: boolean;
+  stripe_discovered: boolean;
   customer: Pick<Customer, 'full_name' | 'email'> | null;
 };
 
@@ -29,13 +33,13 @@ export default async function SubscriptionsAdmin() {
     .select(`
       id, customer_id, plan_size, plan_name_snapshot, included_credits_snapshot,
       price_cents_snapshot, billing_interval_snapshot, billing_interval_count_snapshot,
-      cancel_at_period_end, stripe_subscription_id, created_at,
+      status, cancel_at_period_end, stripe_discovered, stripe_subscription_id, created_at,
       customer:customers!subscriptions_customer_id_fkey(full_name, email)
     `)
-    .eq('status', 'active')
+    .not('status', 'in', `(${TERMINAL_SUBSCRIPTION_STATUSES.join(',')})`)
     .order('created_at', { ascending: false })
     .order('id')
-    .returns<ActiveSubscription[]>();
+    .returns<BillingSubscription[]>();
 
   const first = await query.range(0, PAGE_SIZE - 1);
   if (first.error) throw first.error;
@@ -59,18 +63,30 @@ export default async function SubscriptionsAdmin() {
     ),
   );
 
+  const conflicts = customers.filter((group) => group.length > 1).length;
+  const activeCustomers = customers.filter((group) => group.some((sub) => sub.status === 'active')).length;
+  const activeSubscriptions = subscriptions.filter((sub) => sub.status === 'active').length;
+
   return (
     <section aria-labelledby="subscriptions-heading">
-      <h2 id="subscriptions-heading" className="font-display text-2xl font-bold text-brand-plum">
-        Subscriptions
-      </h2>
-      <p className="mt-2 text-sm leading-6 text-ink/65">
-        {byCustomer.size} active {byCustomer.size === 1 ? 'subscriber' : 'subscribers'} ·{' '}
-        {subscriptions.length} active {subscriptions.length === 1 ? 'subscription' : 'subscriptions'}
-      </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 id="subscriptions-heading" className="font-display text-2xl font-bold text-brand-plum">
+            Subscriptions
+          </h2>
+          <p className="mt-2 text-sm leading-6 text-ink/65">
+            {activeCustomers} active {activeCustomers === 1 ? 'subscriber' : 'subscribers'} ·{' '}
+            {activeSubscriptions} active {activeSubscriptions === 1 ? 'subscription' : 'subscriptions'}
+            {conflicts > 0 && ` · ${conflicts} ${conflicts === 1 ? 'customer needs' : 'customers need'} review`}
+          </p>
+        </div>
+        <ResetOnSuccessForm action={reconcileSubscriptions}>
+          <button className="admin-secondary-button">Sync from Stripe</button>
+        </ResetOnSuccessForm>
+      </div>
 
       {customers.length === 0 ? (
-        <p className="admin-empty-state mt-5">No active subscribers.</p>
+        <p className="admin-empty-state mt-5">No subscriptions that can still bill or resume.</p>
       ) : (
         <div className="mt-5 space-y-4">
           {customers.map((group) => {
@@ -86,7 +102,7 @@ export default async function SubscriptionsAdmin() {
                   </div>
                   {group.length > 1 && (
                     <p className="rounded-full bg-amber-100 px-3 py-1 text-sm font-semibold text-amber-900">
-                      {group.length} active subscriptions
+                      {group.length} subscriptions can bill or resume
                     </p>
                   )}
                 </header>
@@ -98,14 +114,17 @@ export default async function SubscriptionsAdmin() {
                       <li key={subscription.id} className="py-4 last:pb-0">
                         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                           <h4 className="font-semibold text-brand-plum">
-                            {subscription.plan_name_snapshot || `${meals}-meal plan`}
+                            {subscription.plan_name_snapshot || (meals ? `${meals}-meal plan` : 'Stripe subscription')}
                           </h4>
-                          <span className={subscription.cancel_at_period_end ? 'text-sm font-medium text-amber-900' : 'text-sm font-medium text-moss-700'}>
-                            {subscription.cancel_at_period_end ? 'Cancels at period end' : 'Active'}
+                          <span className={subscription.status === 'active' && !subscription.cancel_at_period_end ? 'text-sm font-medium text-moss-700' : 'text-sm font-medium text-amber-900'}>
+                            {subscription.cancel_at_period_end ? 'Cancels at period end' : subscription.status.replaceAll('_', ' ')}
                           </span>
                         </div>
+                        {subscription.stripe_discovered && (
+                          <p className="mt-2 text-sm text-ink/65">Found in Stripe without a completed storefront checkout.</p>
+                        )}
                         <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-4">
-                          <div><dt className="text-ink/65">Meals per cycle</dt><dd>{meals}</dd></div>
+                          <div><dt className="text-ink/65">Meals per cycle</dt><dd>{meals || 'Not recorded'}</dd></div>
                           <div>
                             <dt className="text-ink/65">Plan price</dt>
                             <dd>{subscription.price_cents_snapshot === null ? 'Not recorded' : formatCents(subscription.price_cents_snapshot)}</dd>

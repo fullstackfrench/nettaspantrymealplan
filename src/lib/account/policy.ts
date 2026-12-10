@@ -7,18 +7,19 @@ export function orderChangeDeadline(createdAt: string) {
   );
 }
 export function canCancelOrder(
-  order: { created_at: string; status: string },
+  order: { created_at: string; status: string; order_type?: string },
   now = Date.now(),
 ) {
   return (
     Number.isFinite(Date.parse(order.created_at)) &&
     now >= Date.parse(order.created_at) &&
     now < orderChangeDeadline(order.created_at).getTime() &&
-    ['pending', 'paid', 'packing'].includes(order.status)
+    ['pending', 'paid', 'packing'].includes(order.status) &&
+    !(order.status === 'pending' && order.order_type === 'subscription')
   );
 }
 export function canEditOrder(
-  order: { created_at: string; status: string },
+  order: { created_at: string; status: string; order_type?: string },
   now = Date.now(),
 ) {
   return (

@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import FilterBar from './FilterBar';
 import MealCard from './MealCard';
 import MealModal from './MealModal';
@@ -9,10 +9,14 @@ import { useCart } from '@/lib/cart';
 import { getAvailableMealSizes } from '@/lib/meal-availability';
 import type { Meal, PublicSubscriptionPlan } from '@/lib/types';
 
-export default function MenuBrowser({ meals, plans }: { meals: Meal[]; plans: PublicSubscriptionPlan[] }) {
+export default function MenuBrowser({ meals, plans, subscriptionAction }: { meals: Meal[]; plans: PublicSubscriptionPlan[]; subscriptionAction: string | null }) {
   const [active, setActive] = useState('all');
   const [selected, setSelected] = useState<Meal | null>(null);
-  const { totalMeals, remaining, mode, subscriptionSides, subscriptionEntrees, selectedPlan, orderingOpen, orderingDeadline } = useCart();
+  const { totalMeals, remaining, mode, changeMode, subscriptionSides, subscriptionEntrees, selectedPlan, orderingOpen, orderingDeadline } = useCart();
+  useEffect(() => {
+    if (subscriptionAction && mode === 'subscription' && !totalMeals) changeMode('one_time');
+  }, [subscriptionAction, mode, changeMode, totalMeals]);
+
   const availableMeals = useMemo(
     () => meals.filter((meal) => getAvailableMealSizes(meal, mode).length > 0),
     [meals, mode]
@@ -31,8 +35,9 @@ export default function MenuBrowser({ meals, plans }: { meals: Meal[]; plans: Pu
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10">
-      <PlanPicker plans={plans} />
-      <p role="status" className="mt-5 rounded-control bg-cream p-4 text-sm font-semibold text-brand-plum">
+      <PlanPicker plans={plans} subscriptionAction={subscriptionAction} />
+      {subscriptionAction && mode === 'subscription' && totalMeals > 0 ? null : <>
+      <p role="status"  className="mt-5 rounded-control bg-cream p-4 text-sm font-semibold text-brand-plum">
         {orderingOpen ? 'Order by Monday at 8:00 p.m. Eastern for this menu.' : 'New orders are closed for this menu. Ordering resumes when the next menu is published.'}
         {orderingDeadline && ` Deadline: ${new Date(orderingDeadline).toLocaleString('en-US', { timeZone: 'America/New_York', dateStyle: 'medium', timeStyle: 'short' })} Eastern.`}
       </p>
@@ -45,7 +50,7 @@ export default function MenuBrowser({ meals, plans }: { meals: Meal[]; plans: Pu
         <FilterBar active={active} onChange={setActive} counts={counts} />
       </div>
 
-      {mode === 'subscription' && (
+      {mode === 'subscription' && !subscriptionAction && (
         <p className="mt-4 rounded-control bg-brand-plum/5 px-4 py-3 text-sm font-medium text-brand-plum" aria-live="polite">
           {selectedPlan ? `${subscriptionSides}/${selectedPlan.includedCredits / 2} sides · ${subscriptionEntrees}/${selectedPlan.includedCredits / 2} entrées selected.` : 'Choose a subscription plan.'}
           {remaining === 0 && selectedPlan && ' Your plan is full — head to checkout when you are ready.'}
@@ -72,6 +77,7 @@ export default function MenuBrowser({ meals, plans }: { meals: Meal[]; plans: Pu
       )}
 
       <MealModal meal={selected && availableMeals.some((meal) => meal.id === selected.id) ? selected : null} onClose={() => setSelected(null)} />
+      </>}
     </div>
   );
 }

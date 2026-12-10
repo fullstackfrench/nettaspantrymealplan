@@ -1,4 +1,13 @@
 import { createOrderCheckout } from '@/lib/account/payments';
+import { subscriptionAccess } from '@/lib/account/subscription-access';
+import { stripeClient } from '@/lib/account/server';
+import { SubscriptionCheckoutExpired } from '@/lib/account/subscription-checkout';
+import { reconcileCustomerSubscriptions } from '@/lib/account/stripe-subscriptions';
+import {
+  EXISTING_SUBSCRIPTION_MESSAGE,
+  SUBSCRIPTIONS_PATH,
+  TERMINAL_SUBSCRIPTION_STATUSES,
+} from '@/lib/account/subscription-policy';
 import { afterAuth } from '@/app/auth/after-auth';
 import { meetsOrderMinimum, MINIMUM_ORDER_MESSAGE } from '@/lib/minimum-order';
 import { assertSelectionMinimum } from '@/lib/account/minimum-order';
@@ -148,6 +157,14 @@ function parseRequest(value: unknown): ValidRequest | string {
   };
 }
 
+export async function GET() {
+  try {
+    return NextResponse.json(await subscriptionAccess(), { headers: { 'Cache-Control': 'no-store' } });
+  } catch {
+    return NextResponse.json({ error: 'Unable to verify subscription access.' }, { status: 503 });
+  }
+}
+
 export async function POST(request: Request) {
   let rawBody: unknown;
   try {
@@ -171,6 +188,12 @@ export async function POST(request: Request) {
     );
   }
 
+  if (parsed.mode === 'subscription' && (!user?.email || !user.email_confirmed_at))
+    return NextResponse.json(
+      { error: 'Sign in with a verified email to start a subscription.', redirect: '/login?redirect=/checkout' },
+      { status: 401 },
+    );
+
   if (!process.env.STRIPE_SECRET_KEY)
     return NextResponse.json(
       { error: 'Payments are currently unavailable. Please try again later.' },
@@ -183,6 +206,9 @@ export async function POST(request: Request) {
         { status: 401 },
       );
     await afterAuth(user);
+  }
+  if (parsed.mode === 'subscription' && user?.email) {
+    parsed.customer.email = user.email.trim().toLowerCase();
   }
   const canonical = JSON.stringify({
     taxRateBps: SALES_TAX_BPS,
@@ -200,6 +226,93 @@ export async function POST(request: Request) {
   const admin = createAdminClient();
   try { await assertWeeklyOrderingOpen(admin); }
   catch (error) { return invalid(error instanceof Error ? error.message : 'Ordering is closed.'); }
+  if (parsed.mode === 'subscription' && user?.email) {
+    try {
+      const customer = await admin.from('customers')
+        .select('id, email, stripe_customer_id').eq('auth_user_id', user.id).single();
+      if (customer.error || !customer.data) throw customer.error ?? new Error('Customer not found.');
+
+      const remoteSubscription = await reconcileCustomerSubscriptions(admin, stripeClient(), customer.data, parsed.customer.email);
+      const local = await admin.from('subscriptions').select('id')
+        .eq('customer_id', customer.data.id)
+        .not('status', 'in', `(${TERMINAL_SUBSCRIPTION_STATUSES.join(',')})`).limit(1);
+      if (local.error) throw local.error;
+      if (remoteSubscription || local.data.length) {
+        return NextResponse.json(
+          { error: EXISTING_SUBSCRIPTION_MESSAGE, redirect: SUBSCRIPTIONS_PATH }, { status: 409 },
+        );
+      }
+
+      const getPendingCheckout = async () => {
+        const result = await admin.from('orders').select('id,checkout_request_fingerprint').eq('customer_id', customer.data!.id)
+          .eq('order_type', 'subscription').eq('status', 'pending').limit(2);
+        if (result.error) throw result.error;
+        if (result.data.length > 1) throw new Error('Multiple subscription checkouts need review.');
+        return result.data[0];
+      };
+
+      let pending = await getPendingCheckout();
+      let orderId = pending?.id;
+      if (!orderId) {
+        const prepared = await admin.rpc('prepare_subscription_checkout', {
+          p_checkout_key: parsed.checkoutPreparationId,
+          p_request_fingerprint: fingerprint,
+          p_subscription_plan_id: parsed.subscriptionPlanId,
+          p_contact_name: parsed.customer.name,
+          p_contact_email: parsed.customer.email,
+          p_delivery_zip: parsed.customer.zip,
+          p_auth_user_id: user.id,
+          p_items: parsed.items.map((item) => ({
+            meal_id: item.mealId, meal_size_id: item.mealSizeId, quantity: item.quantity,
+          })),
+          p_delivery_fee_cents: MEAL_DELIVERY_FEE_CENTS,
+          p_tax_rate_bps: SALES_TAX_BPS,
+          p_address: parsed.customer,
+        });
+        if (prepared.error?.details === 'subscription_exists') {
+          return NextResponse.json(
+            { error: EXISTING_SUBSCRIPTION_MESSAGE, redirect: SUBSCRIPTIONS_PATH }, { status: 409 },
+          );
+        }
+        if (prepared.error?.details === 'subscription_checkout_reserved' ||
+          prepared.error?.message.startsWith('An unpaid order already includes')) {
+          pending = await getPendingCheckout();
+          orderId = pending?.id;
+          if (!orderId) return invalid(prepared.error.message);
+        } else if (prepared.error?.code === 'P0001') {
+          return invalid(prepared.error.message);
+        } else if (prepared.error) {
+          throw prepared.error;
+        } else {
+          orderId = prepared.data;
+        }
+      }
+
+      if (pending && pending.checkout_request_fingerprint !== fingerprint) {
+        return NextResponse.json({
+          error: 'You already have a checkout with different meal or delivery details. Open your account to review and continue it.',
+          redirect: '/account#orders',
+        }, { status: 409 });
+      }
+      if (!orderId) return NextResponse.json({ error: 'Checkout is being confirmed. Please try again.' }, { status: 409 });
+      const order = await admin.from('orders').select('status').eq('id', orderId).single();
+      if (order.error) throw order.error;
+      if (order.data.status === 'canceled') throw new SubscriptionCheckoutExpired();
+      const url = await createOrderCheckout(orderId, customer.data.id);
+      const total = await admin.from('orders').select('total_cents,delivery_fee_cents').eq('id', orderId).single();
+      if (total.error) throw total.error;
+      return NextResponse.json({ url, orderId, totalCents: total.data.total_cents, deliveryFeeCents: total.data.delivery_fee_cents });
+    } catch (error) {
+      if (error instanceof SubscriptionCheckoutExpired) {
+        return NextResponse.json({ error: error.message }, { status: 409 });
+      }
+      console.error('Subscription checkout failed', error);
+      return NextResponse.json(
+        { error: 'Unable to confirm subscription checkout. Please retry from your account.' }, { status: 503 },
+      );
+    }
+  }
+
   if (parsed.mode === 'one_time') {
     try { await assertSelectionMinimum(admin, parsed.items); }
     catch (error) { return invalid(error instanceof Error ? error.message : MINIMUM_ORDER_MESSAGE); }
@@ -207,8 +320,8 @@ export async function POST(request: Request) {
   const { data, error } = await admin.rpc('prepare_checkout_order', {
     p_checkout_key: parsed.checkoutPreparationId,
     p_request_fingerprint: fingerprint,
-    p_mode: parsed.mode,
-    p_subscription_plan_id: parsed.subscriptionPlanId,
+    p_mode: 'one_time',
+    p_subscription_plan_id: null,
     p_contact_name: parsed.customer.name,
     p_contact_email: parsed.customer.email,
     p_delivery_zip: parsed.customer.zip,

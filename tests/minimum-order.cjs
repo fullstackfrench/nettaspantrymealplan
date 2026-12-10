@@ -10,6 +10,10 @@ function load(file, requires = {}) {
  return exports;
 }
 const minimum = load('src/lib/minimum-order.ts');
+const subscriptionPolicy = load('src/lib/account/subscription-policy.ts');
+const subscriptionCheckout = load('src/lib/account/subscription-checkout.ts', {
+ 'server-only': {}, '@/lib/supabase/server': {},
+});
 const { assertSelectionMinimum } = load('src/lib/account/minimum-order.ts', { '../minimum-order': minimum });
 test('the food minimum accepts $45 exactly and rejects $44.99 and invalid totals', () => {
  for (const total of [0, 4499, -1, NaN, Infinity, 4500.5]) assert.equal(minimum.meetsOrderMinimum(total), false);
@@ -27,15 +31,15 @@ const items = (quantity) => [{ mealId: 'meal', mealSizeId: 'size', quantity }];
 test('historical subscriptions retain their saved recurring delivery and one-time glass charge', async () => {
  let request;
  const order = { id: 'order', status: 'pending', order_type: 'subscription', subtotal_cents: 10500,
-  tax_rate_bps:825, total_cents: 17862, glass_fee_cents: 5000, delivery_fee_cents: 1000 };
+  subscription_checkout_guarded_at: new Date().toISOString(), tax_rate_bps:825, total_cents: 17862, glass_fee_cents: 5000, delivery_fee_cents: 1000 };
  const db = { from(table) {
-  const q = { select() { return q; }, eq() { return q; }, update() { return q; },
-   single: async () => ({ data: table === 'orders' ? order : { email: 'test@example.com' }, error: null }),
-   then(resolve) { return Promise.resolve({error:null}).then(resolve); } };
+  const q = { select() { return q; }, eq() { return q; }, update() { return q; }, not() { return q; }, limit() { return q; },
+   single: async () => ({ data: table === 'orders' ? order : { email: 'test@example.com', auth_user_id: 'user' }, error: null }),
+   then(resolve) { return Promise.resolve({error:null, data: table === 'subscriptions' ? [] : [order]}).then(resolve); } };
   return q;
  } };
  const payments = load('src/lib/account/payments.ts', {
-  '@/lib/sales-tax': load('src/lib/sales-tax.ts'), '@/lib/stripe-sales-tax': { ensureSalesTaxRate: async () => 'txr_test' }, 'server-only': {}, './plan-prices': {}, '@/lib/minimum-order': minimum,
+  '@/lib/sales-tax': load('src/lib/sales-tax.ts'), '@/lib/stripe-sales-tax': { ensureSalesTaxRate: async () => 'txr_test' }, 'server-only': {}, './plan-prices': {}, './subscription-checkout': subscriptionCheckout, './subscription-policy': subscriptionPolicy, '@/lib/minimum-order': minimum,
   './ordering-policy': { assertWeeklyOrderingOpen: async () => {} },
   '@/lib/supabase/server': { createAdminClient: () => db },
   './server': { siteOrigin: () => 'https://example.com', stripeClient: () => ({ checkout: { sessions: {
@@ -73,7 +77,7 @@ test('existing Stripe checkouts cannot bypass the server food minimum', async ()
    stripe_checkout_session_id: 'cs_existing', customer_change_id: null,
   } }) };
   const payments = load('src/lib/account/payments.ts', {
-   '@/lib/sales-tax': load('src/lib/sales-tax.ts'), '@/lib/stripe-sales-tax': { ensureSalesTaxRate: async () => 'txr_test' }, 'server-only': {}, './plan-prices': {}, '@/lib/minimum-order': minimum, './ordering-policy': { assertWeeklyOrderingOpen: async () => {} },
+   '@/lib/sales-tax': load('src/lib/sales-tax.ts'), '@/lib/stripe-sales-tax': { ensureSalesTaxRate: async () => 'txr_test' }, 'server-only': {}, './plan-prices': {}, './subscription-checkout': subscriptionCheckout, './subscription-policy': subscriptionPolicy, '@/lib/minimum-order': minimum, './ordering-policy': { assertWeeklyOrderingOpen: async () => {} },
    '@/lib/supabase/server': { createAdminClient: () => ({ from: () => q }) },
    './server': { stripeClient: () => { stripeCalls++; return { checkout: { sessions: {
     retrieve: async () => ({ status: 'open', url: 'https://checkout.example.test' }),

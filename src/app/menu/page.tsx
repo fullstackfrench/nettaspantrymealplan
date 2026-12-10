@@ -1,5 +1,6 @@
 import MenuBrowser from '@/components/MenuBrowser';
 import { getActiveSubscriptionPlans, getWeeklyMenuMeals } from '@/lib/catalog';
+import { subscriptionAccess } from '@/lib/account/subscription-access';
 import type { Meal, PublicSubscriptionPlan } from '@/lib/types';
 
 // Re-fetch every 60s so the chef's edits show up without a redeploy.
@@ -8,6 +9,7 @@ export const revalidate = 60;
 export default async function MenuPage() {
   let meals: Meal[] = [];
   let plans: PublicSubscriptionPlan[] = [];
+  const access = await subscriptionAccess().catch(() => null);
   let loadFailed = false;
   try {
     [meals, plans] = await Promise.all([getWeeklyMenuMeals(), getActiveSubscriptionPlans()]);
@@ -39,7 +41,7 @@ export default async function MenuPage() {
         </div>
       )}
 
-      <MenuBrowser meals={meals} plans={plans} />
+      <MenuBrowser meals={meals} plans={plans} subscriptionAction={access?.accountAction ?? null} />
     </>
   );
 }

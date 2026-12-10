@@ -26,3 +26,17 @@ test('concurrent Packed/Delivered requests create each milestone, email, and con
   await sql(`set role service_role;select transition_order_fulfillment('${order}','delivered','${actor}');`);
   assert.equal(await sql(`select delivered_at from orders where id='${order}'`), timestamp);
 });
+
+test('concurrent subscription attempts reserve only one pending checkout per customer', { skip: !enabled }, async () => {
+  const customer = '20000000-0000-4000-8000-000000000002';
+  const reservation = key => `begin;
+    insert into orders(id, customer_id, order_type) values('${key}', '${customer}', 'subscription');
+    select pg_sleep(0.2);
+    commit;`;
+  const results = await Promise.allSettled([sql(reservation(randomUUID())), sql(reservation(randomUUID()))]);
+  assert.equal(results.filter(result => result.status === 'fulfilled').length, 1);
+  const rejected = results.find(result => result.status === 'rejected');
+  assert.match(rejected.reason.stderr, /subscription checkout is already in progress/);
+  assert.equal(await sql(`select count(*) from orders where customer_id='${customer}'
+    and order_type='subscription' and status='pending'`), '1');
+});
