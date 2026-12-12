@@ -33,10 +33,7 @@ export default async function MealsAdmin({
         <MealSaveNotice key={searchParams.saved} kind={searchParams.saved} />
       )}
       <div>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-display text-2xl font-bold text-brand-plum">Meal library</h2>
-          <a href={editing ? '/admin/meals#meal-editor' : '#meal-editor'} className="admin-primary-button">Add a meal</a>
-        </div>
+        <h2 className="font-display text-2xl font-bold text-brand-plum">Meal library</h2>
         <div className="mt-2 text-sm leading-6 text-ink/55">
           <p>To appear on &ldquo;This Week&apos;s Menu,&rdquo; a meal must be active and ready for the customer&apos;s selected order type:</p>
           <ul className="mt-2 list-disc space-y-1 pl-5">
