@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import MealLibraryBrowser from './MealLibraryBrowser';
 import { setMenuItem } from '@/app/admin/actions';
 import type { Meal } from '@/lib/types';
 import Dialog from '@/components/ui/Dialog';
@@ -15,13 +16,14 @@ export default function WeeklyMenuMeals({ menuId, meals, includedIds }: {
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const included = new Set(includedIds);
+  const eligible = meals.filter((meal) => meal.is_active || included.has(meal.id));
   const editing = meals.find((meal) => meal.id === editingId);
 
   return (
     <>
       <p role="status" className="mt-3 text-sm font-medium text-moss-700">{notice}</p>
-      <div className="admin-card mt-5 divide-y divide-brand-plum/10 overflow-hidden">
-        {meals.filter((meal) => meal.is_active || included.has(meal.id)).map((meal) => {
+      <MealLibraryBrowser meals={eligible}>
+        {eligible.map((meal) => {
           const isIn = included.has(meal.id);
           return (
             <div key={meal.id} className="flex flex-col gap-3 p-4 min-[420px]:flex-row min-[420px]:items-center">
@@ -48,7 +50,7 @@ export default function WeeklyMenuMeals({ menuId, meals, includedIds }: {
             </div>
           );
         })}
-      </div>
+      </MealLibraryBrowser>
       {editing && (
         <Dialog titleId="weekly-meal-editor-title" onClose={() => { if (!saving) setEditingId(null); }}>
           <header className="flex shrink-0 items-start justify-between gap-4 border-b border-brand-plum/10 bg-white px-5 py-4 sm:px-6">

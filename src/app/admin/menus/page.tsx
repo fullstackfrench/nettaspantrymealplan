@@ -1,6 +1,7 @@
 import { createAdminClient } from '@/lib/supabase/server';
 import { createWeeklyMenu, toggleMenuPublished } from '../actions';
 import WeeklyMenuMeals from '@/components/admin/WeeklyMenuMeals';
+import { defaultMenuEmailCopy } from '@/lib/email/menu-announcement';
 import MenuEmailPanel from '@/components/admin/MenuEmailPanel';
 import ResetOnSuccessForm from '@/components/admin/ResetOnSuccessForm';
 import type { Meal, WeeklyMenu } from '@/lib/types';
@@ -101,7 +102,7 @@ export default async function MenusAdmin({
               Tick the meals you&apos;re cooking this week. {included.size} selected.
             </p>
 
-            <MenuEmailPanel key={`email-${selected.id}`} menuId={selected.id} resendConfigured={Boolean(process.env.RESEND_API_KEY)} />
+            <MenuEmailPanel initialCopy={defaultMenuEmailCopy(selected.week_start)} key={`email-${selected.id}`} menuId={selected.id} resendConfigured={Boolean(process.env.RESEND_API_KEY)} />
 
             <WeeklyMenuMeals
               key={selected.id}

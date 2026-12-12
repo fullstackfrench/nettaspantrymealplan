@@ -6,9 +6,10 @@ import { reviewMenuAnnouncement, publishAndNotify, checkMenuAnnouncement } from 
 import type { AnnouncementReview } from '@/lib/email/menu-broadcasts';
 import Dialog from '@/components/ui/Dialog';
 import { previewMenuEmail, sendMenuTestEmail } from '@/app/admin/menus/email-actions';
-import type { MenuEmailPreview } from '@/lib/email/menu-announcement';
+import type { MenuEmailCopy, MenuEmailPreview } from '@/lib/email/menu-announcement';
 
-export default function MenuEmailPanel({ menuId, resendConfigured }: { menuId: string; resendConfigured: boolean }) {
+export default function MenuEmailPanel({ menuId, resendConfigured, initialCopy }: { initialCopy: MenuEmailCopy; menuId: string; resendConfigured: boolean }) {
+  const [copy, setCopy] = useState(initialCopy);
   const router = useRouter();
   const [review, setReview] = useState<AnnouncementReview | null>(null);
   const [confirmed, setConfirmed] = useState(false);
@@ -33,7 +34,7 @@ export default function MenuEmailPanel({ menuId, resendConfigured }: { menuId: s
     busy.current = true;
     setLoading(true); setError(null); setNotice(null); setReview(null); setConfirmed(false);
     try {
-      const result = await previewMenuEmail(menuId);
+      const result = await previewMenuEmail(menuId, copy);
       if (result.preview) setPreview(result.preview);
       else setError(result.error ?? 'Unable to preview this email.');
     } catch {
@@ -46,7 +47,7 @@ export default function MenuEmailPanel({ menuId, resendConfigured }: { menuId: s
     busy.current = true;
     setLoading(true); setError(null); setNotice(null); setConfirmed(false);
     try {
-      const result = await reviewMenuAnnouncement(menuId);
+      const result = await reviewMenuAnnouncement(menuId, copy);
       if (result.review) { setReview(result.review); setPreview(result.review.preview); }
       else setError(result.error ?? 'Unable to review the announcement.');
     } catch { setError('Unable to reach the server. Please try again.'); }
@@ -58,7 +59,7 @@ export default function MenuEmailPanel({ menuId, resendConfigured }: { menuId: s
     busy.current = true;
     setSending(true); setError(null); setNotice(null);
     try {
-      const result = await publishAndNotify(menuId, review.token, confirmed);
+      const result = await publishAndNotify(menuId, review.token, confirmed, copy);
       if (result.error) setError(result.error);
       else setNotice(result.message ?? 'Check announcement status for details.');
       // Every submitted confirmation is consumed in the UI. Review again before a retry.
@@ -91,7 +92,7 @@ export default function MenuEmailPanel({ menuId, resendConfigured }: { menuId: s
     setSending(true); setError(null); setNotice(null);
     try {
       requestId.current ??= crypto.randomUUID();
-      const result = await sendMenuTestEmail(menuId, requestId.current);
+      const result = await sendMenuTestEmail(menuId, requestId.current, copy);
       if (result.sent) {
         setNotice(`Resend accepted the test for ${result.to}. Check your inbox and spam folder.`);
         requestId.current = null;
@@ -103,17 +104,26 @@ export default function MenuEmailPanel({ menuId, resendConfigured }: { menuId: s
 
   return (
     <section aria-label="Menu announcement email" className="admin-card mt-5 p-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h3 className="font-bold text-brand-plum">Menu announcement</h3>
-          <p className="mt-1 text-sm text-ink/60">Review this week’s email, test it, or publish and notify your subscribed customers. Announcements require a final confirmation.</p>
-        </div>
-        <div className="flex shrink-0 flex-col gap-2 sm:items-end">
-          <button type="button" aria-disabled={loading} onClick={openPreview} aria-haspopup="dialog" className="admin-secondary-button shrink-0 aria-disabled:opacity-50">
-            {loading ? 'Loading…' : 'Preview test email'}
-          </button>
-          <button type="button" aria-disabled={loading} disabled={!resendConfigured} onClick={openAnnouncement} aria-haspopup="dialog" className="admin-primary-button disabled:opacity-50 aria-disabled:opacity-50">Publish &amp; Notify Customers</button>
-        </div>
+      <h3 className="font-bold text-brand-plum">Menu announcement</h3>
+      <p className="mt-1 text-sm text-ink/60">Edit this week’s email before sending a test or notifying subscribed customers. Customer emails require a final confirmation.</p>
+      <fieldset disabled={loading || !!preview} className="mt-4 space-y-3 border-t border-brand-plum/10 pt-4">
+        <label className="admin-label block">Email subject
+          <input className="admin-field" maxLength={150} value={copy.subject} onChange={(event) => setCopy({ ...copy, subject: event.target.value })} />
+        </label>
+        <label className="admin-label block">Headline
+          <input className="admin-field" maxLength={150} value={copy.headline} onChange={(event) => setCopy({ ...copy, headline: event.target.value })} />
+        </label>
+        <label className="admin-label block">Message above the meals
+          <textarea className="admin-field" rows={4} maxLength={3000} value={copy.message} onChange={(event) => setCopy({ ...copy, message: event.target.value })} />
+        </label>
+        <p className="text-sm text-ink/60">Both previews use these edits. They last until you reload or switch weeks.</p>
+        <button type="button" className="admin-quiet-action" onClick={() => setCopy(initialCopy)}>Restore default text</button>
+      </fieldset>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button type="button" aria-disabled={loading} onClick={openPreview} aria-haspopup="dialog" className="admin-secondary-button shrink-0 aria-disabled:opacity-50">
+          {loading ? 'Loading…' : 'Preview test email'}
+        </button>
+        <button type="button" aria-disabled={loading} disabled={!resendConfigured} onClick={openAnnouncement} aria-haspopup="dialog" className="admin-primary-button disabled:opacity-50 aria-disabled:opacity-50">Publish &amp; Notify Customers</button>
       </div>
       {!preview && error && <p role="alert" className="mt-3 text-sm text-brand-brick">{error}</p>}
       {preview && (

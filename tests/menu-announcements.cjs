@@ -169,3 +169,18 @@ test('confirmation expires and cannot be reused by a different administrator or 
     assert.equal(h.state.calls.filter(c => c.method === 'POST').length, 0);
   }
 });
+
+test('customer send requires the reviewed copy and sends exactly that content', async () => {
+  const h = harness();
+  const copy = { subject: 'Kitchen news', headline: 'Fresh & local', message: 'Welcome back!' };
+  const { review } = await h.actions.reviewMenuAnnouncement(menuId, copy);
+  const changed = await h.actions.publishAndNotify(menuId, review.token, true, { ...copy, message: 'Changed' });
+  assert.match(changed.error, /changed/);
+  assert.equal(h.state.reservations, 0);
+  await h.actions.publishAndNotify(menuId, review.token, true, copy);
+  const { body } = h.state.calls.find(c => c.path === '/broadcasts');
+  assert.equal(body.subject, copy.subject);
+  assert(body.html.includes('Fresh &amp; local'));
+  assert(body.text.includes(copy.message));
+  assert.equal(body.html, review.preview.html);
+});

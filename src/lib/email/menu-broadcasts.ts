@@ -2,7 +2,7 @@ import 'server-only';
 import { createHash, createHmac, timingSafeEqual } from 'crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { revalidatePath } from 'next/cache';
-import { buildMenuEmailPreview, MENU_EMAIL_FROM, MENU_EMAIL_REPLY_TO, type MenuEmailPreview } from './menu-announcement';
+import { buildMenuEmailPreview, MENU_EMAIL_FROM, MENU_EMAIL_REPLY_TO, type MenuEmailCopy, type MenuEmailPreview } from './menu-announcement';
 import type { Meal } from '@/lib/types';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -69,10 +69,10 @@ async function context(admin: Admin, menuId: string): Promise<Context> {
   if (!data) throw new Error('Menu not found.');
   return data as Context;
 }
-function previewFor(ctx: Context) {
+function previewFor(ctx: Context, copy?: MenuEmailCopy) {
   return buildMenuEmailPreview(ctx.snapshot.week_start, ctx.published,
     ctx.snapshot.items.filter((item) => !item.sold_out).map((item) => item.meal),
-    process.env.NEXT_PUBLIC_SITE_URL || 'https://mealplan.yoursouthernfoodie.com', 'customer');
+    process.env.NEXT_PUBLIC_SITE_URL || 'https://mealplan.yoursouthernfoodie.com', 'customer', copy);
 }
 function assertCurrent(ctx: Context) {
   if (!Number.isFinite(Date.parse(ctx.closes_at)) || Date.now() >= Date.parse(ctx.closes_at)) throw new Error('Ordering for this menu has closed. No announcement was sent.');
@@ -100,10 +100,10 @@ function statusMessage(row: Announcement) {
   return 'An announcement is already being handled. Check its status before trying again.';
 }
 
-export async function reviewAnnouncement(admin: Admin, menuId: string): Promise<AnnouncementReview> {
+export async function reviewAnnouncement(admin: Admin, menuId: string, copy?: MenuEmailCopy): Promise<AnnouncementReview> {
   config();
   const ctx = await context(admin, menuId);
-  const preview = previewFor(ctx);
+  const preview = previewFor(ctx, copy);
   const row = ctx.announcement;
   if (row && row.status !== 'failed') return { preview, recipientCount: row.recipient_count, token: null, status: row.status, broadcastId: row.broadcast_id, message: statusMessage(row) };
   assertCurrent(ctx);
@@ -120,14 +120,14 @@ async function update(admin: Admin, id: string, attempt: string, values: Record<
   if (error || !data) throw new Error('Unable to save announcement status. Check the announcement in Resend before retrying.');
 }
 
-export async function confirmAnnouncement(admin: Admin, menuId: string, token: string, confirmed: boolean) {
+export async function confirmAnnouncement(admin: Admin, menuId: string, token: string, confirmed: boolean, copy?: MenuEmailCopy) {
   if (confirmed !== true) throw new Error('Confirm that you want to email the subscribed customers.');
   const proof = verify(token, menuId);
   if (proof.actor !== admin.userId) throw new Error('Review the announcement from your own administrator account.');
   const ctx = await context(admin, menuId);
   if (ctx.announcement && ctx.announcement.status !== 'failed') return { queued: ctx.announcement.status === 'queued', message: statusMessage(ctx.announcement) };
   assertCurrent(ctx);
-  const preview = previewFor(ctx);
+  const preview = previewFor(ctx, copy);
   if (proof.revision !== revision(ctx, preview)) throw new Error('The menu changed. Review the email again.');
   const recipients = await audience();
   if (!recipients.count || recipients.count !== proof.count || recipients.hash !== proof.audience) throw new Error('The recipient list changed. Review the recipient count again.');

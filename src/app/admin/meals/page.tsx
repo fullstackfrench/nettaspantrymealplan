@@ -33,7 +33,10 @@ export default async function MealsAdmin({
         <MealSaveNotice key={searchParams.saved} kind={searchParams.saved} />
       )}
       <div>
-        <h2 className="font-display text-2xl font-bold text-brand-plum">Meal library</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="font-display text-2xl font-bold text-brand-plum">Meal library</h2>
+          <a href={editing ? '/admin/meals#meal-editor' : '#meal-editor'} className="admin-primary-button">Add a meal</a>
+        </div>
         <div className="mt-2 text-sm leading-6 text-ink/55">
           <p>To appear on &ldquo;This Week&apos;s Menu,&rdquo; a meal must be active and ready for the customer&apos;s selected order type:</p>
           <ul className="mt-2 list-disc space-y-1 pl-5">
@@ -72,7 +75,7 @@ export default async function MealsAdmin({
 
               <div className="col-span-full flex flex-wrap items-center gap-1 sm:col-span-1 sm:justify-end">
               <span className={`status-badge ${m.is_active ? 'bg-moss-50 text-moss-700 ring-1 ring-moss-600/15' : 'bg-black/5 text-ink/60'}`}>{m.is_active ? 'Visible' : 'Hidden'}</span>
-              <a href={`/admin/meals?edit=${m.id}`} className="admin-quiet-action">Edit</a>
+              <a href={`/admin/meals?edit=${m.id}#meal-editor`} className="admin-quiet-action">Edit</a>
 
               <form action={toggleMealActive}>
                 <input type="hidden" name="id" value={m.id} />
@@ -165,7 +168,7 @@ function ReadinessBadge({ label, readiness }: { label: string; readiness: Readin
 
 function MealForm({ meal, sizes }: { meal: Meal | null; sizes: MealSize[] }) {
   return (
-    <aside className="admin-card h-fit p-5 sm:p-6 xl:sticky xl:top-24 xl:max-h-[calc(100dvh-7rem)] xl:overflow-y-auto">
+    <aside id="meal-editor" tabIndex={-1} className="scroll-mt-24 admin-card h-fit p-5 sm:p-6 xl:sticky xl:top-24 xl:max-h-[calc(100dvh-7rem)] xl:overflow-y-auto">
       <h2 className="font-display text-2xl font-bold text-brand-plum">
         {meal ? 'Edit meal' : 'Add a meal'}
       </h2>

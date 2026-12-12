@@ -155,3 +155,17 @@ test('provider rejections and ambiguous network failures are surfaced without cl
     assert(!result.error.includes('test-secret'));
   }
 });
+
+test('edited test matches preview and rejects multiline subjects', async () => {
+  const h = harness();
+  const copy = { subject: 'Kitchen news', headline: 'Fresh & local', message: 'Welcome!\nTry <this>' };
+  const { preview } = await h.actions.previewMenuEmail(menuId, copy);
+  assert(preview.html.includes('Welcome!<br>Try &lt;this&gt;'));
+  assert(preview.text.includes(copy.message));
+  await h.actions.sendMenuTestEmail(menuId, requestId, copy);
+  const payload = JSON.parse(h.fetches[0].options.body);
+  assert.equal(payload.subject, '[TEST] Kitchen news');
+  assert.equal(payload.html, preview.html);
+  await h.actions.sendMenuTestEmail(menuId, requestId, { ...copy, subject: 'Hello\nWorld' });
+  assert.equal(h.fetches.length, 1);
+});
