@@ -150,7 +150,14 @@ export async function POST(request: Request) {
         throw new Error('Renewal invoice is missing its subscription.');
       if (invoice.currency !== 'usd')
         throw new Error('Unsupported invoice currency.');
+      // A free trial or a zero-dollar plan change is not a meal delivery.
+      const creditedCycle = invoice.billing_reason === 'subscription_cycle' &&
+        invoice.status === 'paid' && invoice.amount_paid === 0 &&
+        invoice.amount_remaining === 0 && invoice.subtotal > 0 &&
+        ((invoice.total === 0 && invoice.total_discount_amounts?.some(d => d.amount > 0)) ||
+          (invoice.total > 0 && invoice.starting_balance <= -invoice.total));
       if (
+        (invoice.amount_paid > 0 || creditedCycle) &&
         invoice.subscription &&
         invoice.billing_reason !== 'subscription_create'
       ) {
@@ -176,8 +183,10 @@ export async function POST(request: Request) {
               p_stripe_subscription_id: id(invoice.subscription),
               p_payment_intent_id: id(invoice.payment_intent),
               p_amount: invoice.amount_paid,
-              p_tax_cents: invoice.total_tax_amounts.reduce((sum, tax) => sum + tax.amount, 0),
-              p_delivery_cents: deliveryCents,
+              ...(creditedCycle ? { p_credited_cycle: true } : {}),
+              // Store net amounts consistently with amount_paid.
+              p_tax_cents: creditedCycle ? 0 : invoice.total_tax_amounts.reduce((sum, tax) => sum + tax.amount, 0),
+              p_delivery_cents: creditedCycle ? 0 : deliveryCents,
               p_tax_rate_bps: remote.metadata.sales_tax_bps === '825' ? 825 : 0,
             }),
           );

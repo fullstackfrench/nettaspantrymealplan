@@ -190,3 +190,33 @@ test('unresolved renewal stays retryable', async () => {
   assert.equal(processed.has(event.id), false);
   assert.equal(applied.length, 0);
 });
+
+test('only fully credited paid cycles create zero-dollar orders', async () => {
+  const cycle = {
+    currency: 'usd', subscription: 'sub_credit', billing_reason: 'subscription_cycle',
+    status: 'paid', amount_paid: 0, amount_remaining: 0, subtotal: 10500, total: 0,
+    total_discount_amounts: [{ amount: 10500 }], total_tax_amounts: [],
+  };
+  for (const [id, changes, expected] of [
+    ['discount', {}, 1],
+    ['balance', { total: 11366, starting_balance: -11366, total_discount_amounts: [],
+      total_tax_amounts: [{ amount: 866 }] }, 1],
+    ['trial', { subtotal: 0, total_discount_amounts: [] }, 0],
+    ['update', { billing_reason: 'subscription_update' }, 0],
+    ['open', { status: 'open' }, 0],
+    ['uncredited', { total_discount_amounts: [] }, 0],
+  ]) {
+    applied = [];
+    event = { id: 'evt_' + id, type: 'invoice.paid',
+      data: { object: { ...cycle, id: 'in_' + id, ...changes } } };
+    assert.equal((await exportsObject.POST(request())).status, 200);
+    assert.equal(applied.length, expected, id);
+    if (expected) {
+      assert.equal(applied[0].args.p_credited_cycle, true);
+      assert.equal(applied[0].args.p_amount, 0);
+      assert.equal(applied[0].args.p_tax_cents, 0);
+      assert.equal(applied[0].args.p_delivery_cents, 0);
+      assert.equal(applied[0].args.p_payment_intent_id, null);
+    }
+  }
+});

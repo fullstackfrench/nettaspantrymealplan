@@ -64,6 +64,18 @@ do $$ begin
  if (select count(*) from orders where stripe_invoice_id='in_tax_test')<>1 then raise exception 'Duplicate renewal'; end if;
  if not exists(select 1 from orders where stripe_invoice_id='in_tax_test' and total_cents=12449 and tax_cents=949 and delivery_fee_cents=1000 and subtotal_cents=10500) then raise exception 'Incorrect renewal tax snapshot'; end if;
 end $$;
+select record_customer_subscription_invoice('in_credit','sub_tax_test',null,0,p_credited_cycle=>true);
+select record_customer_subscription_invoice('in_credit','sub_tax_test',null,0,p_credited_cycle=>true);
+select record_customer_subscription_invoice('in_trial','sub_tax_test',null,0);
+do $$ begin
+ if exists(select 1 from orders where stripe_invoice_id='in_trial') then raise exception 'Unverified zero invoice accepted'; end if;
+ if (select count(*) from orders where stripe_invoice_id='in_credit')<>1 or
+    not exists(select 1 from orders where stripe_invoice_id='in_credit'
+      and total_cents=0 and payment_status='paid' and fulfillment_status='unfulfilled'
+      and confirmed_at is not null and stripe_payment_intent_id is null
+      and included_credits_snapshot=8 and needs_meal_selection)
+ then raise exception 'Expected one confirmed, packable credited renewal'; end if;
+end $$;
 update holiday_settings set orders_open=true,delivery_fee_cents=1000;
 do $$
 declare
