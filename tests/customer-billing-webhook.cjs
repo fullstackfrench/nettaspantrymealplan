@@ -83,7 +83,13 @@ vm.runInNewContext(
         return {
           stripeClient: () => ({
             subscriptions: { retrieve: async () => ({metadata:{sales_tax_bps:'825'}}) },
-            invoices: { listLineItems: async () => ({data:[
+            invoices: {
+              retrieve: async id => ({
+                id, currency:'usd', billing_reason:'subscription_cycle',
+                subscription:id === 'in_nested' ? 'sub_nested' : null,
+                payment_intent:'pi_nested', amount_paid:12449, total_tax_amounts:[{amount:949}],
+              }),
+              listLineItems: async () => ({data:[
               {amount:10500,price:{product:'prod_meal'}},
               {amount:1000,price:{product:'prod_delivery'}},
             ]}) },
@@ -160,4 +166,27 @@ test('renewal saves Stripe tax and delivery separately and ignores duplicate eve
   assert.equal(applied[0].args.p_tax_rate_bps,825);
   assert.equal((await exportsObject.POST(request())).status,200);
   assert.equal(applied.length,1);
+});
+
+test('renewals with nested subscription details use the pinned invoice format', async () => {
+  applied = [];
+  event = { id: 'evt_nested', type: 'invoice.paid', data: { object: {
+    id: 'in_nested', currency: 'usd', billing_reason: 'subscription_cycle',
+    parent: { subscription_details: { subscription: 'sub_nested' } },
+  } } };
+  assert.equal((await exportsObject.POST(request())).status, 200);
+  assert.equal(applied.length, 1);
+  assert.equal(applied[0].args.p_stripe_subscription_id, 'sub_nested');
+  assert.equal(applied[0].args.p_payment_intent_id, 'pi_nested');
+  assert.equal(applied[0].args.p_tax_cents, 949);
+});
+
+test('unresolved renewal stays retryable', async () => {
+  applied = [];
+  event = { id: 'evt_missing', type: 'invoice.paid', data: { object: {
+    id: 'in_missing', currency: 'usd', billing_reason: 'subscription_cycle',
+  } } };
+  assert.equal((await exportsObject.POST(request())).status, 500);
+  assert.equal(processed.has(event.id), false);
+  assert.equal(applied.length, 0);
 });

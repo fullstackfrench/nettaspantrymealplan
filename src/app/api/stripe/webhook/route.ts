@@ -139,7 +139,15 @@ export async function POST(request: Request) {
         }
       }
     } else if (event.type === 'invoice.paid') {
-      const invoice = event.data.object as Stripe.Invoice;
+      const payload = event.data.object as Stripe.Invoice;
+      // Newer webhook versions nest the subscription under parent. Fetch
+      // through our pinned Stripe API for consistent tax and payment fields.
+      const invoice = payload.billing_reason?.startsWith('subscription_') &&
+        payload.billing_reason !== 'subscription_create' && !payload.subscription
+        ? await stripe.invoices.retrieve(payload.id)
+        : payload;
+      if (payload.billing_reason === 'subscription_cycle' && !invoice.subscription)
+        throw new Error('Renewal invoice is missing its subscription.');
       if (invoice.currency !== 'usd')
         throw new Error('Unsupported invoice currency.');
       if (
