@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { checkoutEmail } from '@/lib/checkout-return';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 
@@ -15,6 +16,9 @@ export default function AuthForm({
   const router = useRouter();
   const [mode, setMode] = useState<Mode>('password');
   const [email, setEmail] = useState('');
+  useEffect(() => {
+    if (redirectTo === '/checkout') setEmail(current => current || checkoutEmail());
+  }, [redirectTo]);
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);

@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { takeCheckoutCart } from './checkout-return';
 import { orderTaxCents } from './sales-tax';
 import { usePathname } from 'next/navigation';
 import { GLASS_CONTAINER_DEPOSIT_CENTS, MEAL_DELIVERY_FEE_CENTS } from './constants';
@@ -92,6 +93,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [mode, setMode] = useState<OrderMode>('subscription');
   const [selectedPlan, setSelectedPlan] = useState<SelectedPlan | null>(null);
   const [lines, setLines] = useState<CartLine[]>([]);
+  useEffect(() => {
+    if (pathname !== '/checkout') return;
+    const saved = takeCheckoutCart();
+    if (saved.length && !lines.length && !selectedPlan) {
+      setMode('one_time');
+      setLines(saved);
+    }
+  }, [pathname, lines.length, selectedPlan]);
   const [chargeDeposit, setChargeDeposit] = useState(true);
   const [orderingOpen, setOrderingOpen] = useState(false);
   const [orderingDeadline, setOrderingDeadline] = useState<string | null>(null);

@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { rememberCheckout } from '@/lib/checkout-return';
+import { checkCheckoutEmail } from './account-check';
 import { createClient } from '@/lib/supabase/client';
 import { SUBSCRIPTIONS_PATH } from '@/lib/account/subscription-policy';
 import { ORDER_CHANGE_POLICY } from '@/lib/account/policy';
@@ -35,6 +37,36 @@ export default function CheckoutPage() {
   const [city, setCity] = useState('');
   const [notes, setNotes] = useState('');
   const [signedIn, setSignedIn] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const guestCheckout = !signedIn && mode === 'one_time';
+  const normalizedEmail = email.trim().toLowerCase();
+  const [choice, setChoice] = useState<'account' | 'signin' | 'unknown' | 'guest' | null>(null);
+  const [checking, setChecking] = useState(false);
+  const prompt = useRef<HTMLDivElement>(null);
+  const lookup = useRef<ReturnType<typeof checkCheckoutEmail> | null>(null);
+
+  function changeEmail(value: string) {
+    lookup.current = null;
+    setChecking(false);
+    setChoice(null);
+    setError(null);
+    setEmail(value);
+  }
+
+  async function canContinueAsGuest() {
+    if (!guestCheckout || choice === 'guest') return true;
+    if (choice === 'account' || choice === 'signin') return false;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) return false;
+    setChecking(true);
+    const request = lookup.current ??= checkCheckoutEmail(normalizedEmail).catch(() => 'unknown' as const);
+    const result = await request;
+    if (lookup.current !== request) return false;
+    if (result === 'unknown') lookup.current = null;
+    setChecking(false);
+    setChoice(result);
+    return result === 'guest';
+  }
+
   const [subscriptionAccess, setSubscriptionAccess] = useState<{
     verified: boolean; accountAction: string | null;
   } | null>(null);
@@ -56,6 +88,8 @@ export default function CheckoutPage() {
     const client = createClient();
     client.auth.getUser().then(async ({ data: { user } }) => {
       if (!user) return;
+      lookup.current = null;
+      setChecking(false);
       setSignedIn(true);
       setEmail(user.email || '');
       const { data } = await client
@@ -75,7 +109,6 @@ export default function CheckoutPage() {
     });
   }, []);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [prepared, setPrepared] = useState<null | {
     orderId: string;
     subtotalCents: number;
@@ -119,7 +152,7 @@ export default function CheckoutPage() {
     street.trim() !== '' &&
     city.trim() !== '' &&
     name.trim() !== '' &&
-    email.includes('@') &&
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail) &&
     isInDeliveryArea(zip);
 
   const subscriptionSignInRequired = mode === 'subscription' && subscriptionAccess?.verified === false;
@@ -130,8 +163,12 @@ export default function CheckoutPage() {
     if (submitting || prepared || subscriptionCheckoutUnavailable || incomplete || belowMinimum || !orderingOpen || !contactComplete) return;
     setSubmitting(true);
     setError(null);
-    preparationKey.current ??= crypto.randomUUID();
     try {
+      if (!(await canContinueAsGuest())) {
+        requestAnimationFrame(() => prompt.current?.focus());
+        return;
+      }
+      preparationKey.current ??= crypto.randomUUID();
       const response = await fetch('/api/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -162,6 +199,11 @@ export default function CheckoutPage() {
         if (response.status < 500) preparationKey.current = null;
         if (result.redirect === SUBSCRIPTIONS_PATH || result.redirect === '/account#orders' || result.redirect === '/login?redirect=/checkout') {
           setCheckoutRedirect(result.redirect);
+        }
+        if (guestCheckout && result.error === 'Sign in to continue checkout with your existing customer account.') {
+          setChoice('signin');
+          requestAnimationFrame(() => prompt.current?.focus());
+          return;
         }
         throw new Error(result.error ?? 'Unable to prepare this order.');
       }
@@ -227,8 +269,8 @@ export default function CheckoutPage() {
         </p>
         {!signedIn && mode === 'one_time' && (
           <p className="mt-4 text-sm">
-            You can check out as a guest, or{' '}
-            <Link href="/login?redirect=/checkout" className="underline">
+            Enter your email below to check out, or{' '}
+            <Link href="/login?redirect=/checkout" onClick={() => rememberCheckout(lines, normalizedEmail)} className="underline">
               sign in or create an account
             </Link>{' '}
             to manage this order.
@@ -248,9 +290,46 @@ export default function CheckoutPage() {
             label="Email"
             type="email"
             value={email}
-            onChange={setEmail}
-            disabled={Boolean(prepared)}
+            onChange={changeEmail}
+            onBlur={() => { if (guestCheckout && !prepared) void canContinueAsGuest(); }}
+            autoComplete="email"
+            maxLength={320}
+            disabled={Boolean(prepared) || submitting}
           />
+          {guestCheckout && (
+            <div aria-live="polite" className="empty:hidden sm:col-span-2">
+              {checking && <p className="text-sm">Checking email…</p>}
+              {!checking && choice && choice !== 'guest' && (
+                <div ref={prompt} tabIndex={-1} className="rounded-2xl bg-cream p-5 text-sm focus:ring-2 focus:ring-brand-plum">
+                  <h3 className="font-display text-lg font-bold text-brand-plum">
+                    {choice === 'signin' ? 'Sign in to use your glass deposit'
+                      : choice === 'account' ? 'Welcome back!' : 'We couldn’t check your email'}
+                  </h3>
+                  <p className="mt-1">
+                    {choice === 'signin'
+                      ? 'Please sign in with this email so you won’t be charged the $50 deposit again. If you don’t have a password, choose “Email me a link”.'
+                      : choice === 'account'
+                        ? 'This email is linked to an account. Sign in to use your saved delivery details or continue as a guest.'
+                        : 'Try again or sign in. If you’ve already paid the glass deposit, sign in to use it.'}
+                  </p>
+                  <div className="mt-4 flex flex-wrap items-center gap-3">
+                    <Link href="/login?redirect=/checkout" onClick={() => rememberCheckout(lines, normalizedEmail)} className="rounded-full bg-brand-plum px-5 py-3 font-bold text-white">
+                      Sign in
+                    </Link>
+                    {choice !== 'signin' && (
+                      <button type="button" onClick={() => setChoice('guest')}
+                        className="rounded-full border border-brand-plum px-5 py-3 font-bold text-brand-plum">
+                        Continue as guest
+                      </button>
+                    )}
+                    {choice === 'unknown' && (
+                      <button type="button" onClick={() => void canContinueAsGuest()} className="underline">Try again</button>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
           <Field
             label="Street address"
             value={street}
@@ -318,7 +397,7 @@ export default function CheckoutPage() {
             <Row label="Preview total" value={formatCents(totalCents)} bold />
           </div>
         </dl>
-        <p className="mt-3 text-xs text-ink/65">Delivery is available throughout North Carolina. Returning customers should sign in so their paid glass deposit is recognized.</p>
+        <p className="mt-3 text-xs text-ink/65">Delivery is available throughout North Carolina. Already paid the glass deposit? Sign in to apply it at checkout.</p>
         {!orderingOpen && <p role="status" className="mt-4 text-sm text-brand-brick">New weekly orders close Monday at 8:00 p.m. Eastern. Ordering resumes with the next published menu.</p>}
         {belowMinimum && (
           <p role="status" className="mt-4 rounded-xl bg-clay-100 p-3 text-sm text-clay-500">
@@ -391,7 +470,7 @@ function Field({
   disabled?: boolean;
 } & Pick<
   React.InputHTMLAttributes<HTMLInputElement>,
-  'inputMode' | 'maxLength'
+  'inputMode' | 'maxLength' | 'autoComplete' | 'onBlur'
 >) {
   return (
     <label className="text-sm font-medium">
