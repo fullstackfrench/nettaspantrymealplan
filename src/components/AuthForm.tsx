@@ -9,12 +9,14 @@ type Mode = 'password' | 'signup' | 'link' | 'forgot';
 export default function AuthForm({
   redirectTo,
   googleEnabled = false,
+  initialMode = 'password',
 }: {
   redirectTo?: string;
   googleEnabled?: boolean;
+  initialMode?: 'signup' | 'password';
 }) {
   const router = useRouter();
-  const [mode, setMode] = useState<Mode>('password');
+  const [mode, setMode] = useState<Mode>(initialMode);
   const [email, setEmail] = useState('');
   useEffect(() => {
     if (redirectTo === '/checkout') setEmail(current => current || checkoutEmail());

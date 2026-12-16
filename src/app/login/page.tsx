@@ -6,7 +6,7 @@ import AuthForm from '@/components/AuthForm';
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: { redirect?: string; error?: string };
+  searchParams: { redirect?: string; error?: string; mode?: string };
 }) {
   const redirectTo = searchParams.redirect
     ? safeRedirect(searchParams.redirect, '')
@@ -16,7 +16,7 @@ export default async function LoginPage({
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (user) redirect(redirectTo || '/account');
+  if (user?.email_confirmed_at) redirect(redirectTo || '/account');
 
   let googleEnabled = false;
   try {
@@ -64,7 +64,8 @@ export default async function LoginPage({
         )}
 
         <div className="mt-7">
-          <AuthForm redirectTo={redirectTo} googleEnabled={googleEnabled} />
+          <AuthForm redirectTo={redirectTo} googleEnabled={googleEnabled}
+            initialMode={searchParams.mode === 'signup' ? 'signup' : 'password'} />
         </div>
 
         <p className="mt-7 border-t border-brand-plum/10 pt-5 text-center text-xs leading-5 text-ink/50">

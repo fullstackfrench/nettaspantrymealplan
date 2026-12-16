@@ -96,9 +96,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (pathname !== '/checkout') return;
     const saved = takeCheckoutCart();
-    if (saved.length && !lines.length && !selectedPlan) {
-      setMode('one_time');
-      setLines(saved);
+    if (saved && !lines.length && !selectedPlan) {
+      setMode(saved.plan ? 'subscription' : 'one_time');
+      setSelectedPlan(saved.plan);
+      setLines(saved.lines);
     }
   }, [pathname, lines.length, selectedPlan]);
   const [chargeDeposit, setChargeDeposit] = useState(true);

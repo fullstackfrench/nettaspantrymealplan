@@ -71,19 +71,23 @@ export default function CheckoutPage() {
     verified: boolean; accountAction: string | null;
   } | null>(null);
   const [accessFailed, setAccessFailed] = useState(false);
+  const [accessAttempt, setAccessAttempt] = useState(0);
   const [checkoutRedirect, setCheckoutRedirect] = useState<string | null>(null);
   useEffect(() => {
+    setSubscriptionAccess(null);
+    setAccessFailed(false);
     if (mode !== 'subscription') return;
     let current = true;
-    fetch('/api/checkout', { cache: 'no-store' })
+    fetch('/api/checkout', { cache: 'no-store', signal: AbortSignal.timeout(15000) })
       .then(async (response) => {
         if (!response.ok) throw new Error('Unable to verify subscription access.');
         const access = await response.json();
+        if (typeof access?.verified !== 'boolean') throw new Error('Invalid subscription access.');
         if (current) setSubscriptionAccess(access);
       })
       .catch(() => { if (current) setAccessFailed(true); });
     return () => { current = false; };
-  }, [mode]);
+  }, [mode, accessAttempt]);
   useEffect(() => {
     const client = createClient();
     client.auth.getUser().then(async ({ data: { user } }) => {
@@ -155,9 +159,43 @@ export default function CheckoutPage() {
     /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail) &&
     isInDeliveryArea(zip);
 
-  const subscriptionSignInRequired = mode === 'subscription' && subscriptionAccess?.verified === false;
-  const subscriptionAccessPending = mode === 'subscription' && !subscriptionAccess && !accessFailed;
-  const subscriptionCheckoutUnavailable = subscriptionSignInRequired || subscriptionAccessPending;
+  const subscriptionCheckoutUnavailable = mode === 'subscription' &&
+    (subscriptionAccess?.verified !== true || checkoutRedirect === '/login?redirect=/checkout');
+
+  if (subscriptionCheckoutUnavailable) {
+    const savePlan = () => rememberCheckout(lines, normalizedEmail, selectedPlan);
+    return (
+      <section className="mx-auto max-w-xl px-6 py-16 text-center" aria-live="polite">
+        {accessFailed ? (
+          <>
+            <h1 className="font-display text-2xl font-bold">We couldn’t verify your account</h1>
+            <p className="mt-3 text-sm">We need to confirm your account before you can subscribe.</p>
+            <button type="button" className="admin-primary-button mt-6"
+              onClick={() => setAccessAttempt(attempt => attempt + 1)}>Try again</button>
+          </>
+        ) : !subscriptionAccess ? (
+          <p role="status">Checking your account…</p>
+        ) : (
+          <>
+            <h1 className="font-display text-2xl font-bold text-brand-plum">An account is required to subscribe</h1>
+            <p className="mt-3 leading-7 text-ink/75">
+              Create an account and verify your email, or sign in to continue.
+              You’ll use your account to choose meals, skip weeks, and manage your subscription.
+            </p>
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              <Link href="/login?mode=signup&redirect=/checkout" onClick={savePlan} className="admin-primary-button">
+                Create account
+              </Link>
+              <Link href="/login?redirect=/checkout" onClick={savePlan} className="admin-secondary-button">
+                Sign in
+              </Link>
+            </div>
+          </>
+        )}
+        <Link href="/menu" className="mt-6 inline-block text-sm font-semibold underline">Return to menu</Link>
+      </section>
+    );
+  }
 
   async function prepareOrder() {
     if (submitting || prepared || subscriptionCheckoutUnavailable || incomplete || belowMinimum || !orderingOpen || !contactComplete) return;
@@ -294,7 +332,7 @@ export default function CheckoutPage() {
             onBlur={() => { if (guestCheckout && !prepared) void canContinueAsGuest(); }}
             autoComplete="email"
             maxLength={320}
-            disabled={Boolean(prepared) || submitting}
+            disabled={mode === 'subscription' || Boolean(prepared) || submitting}
           />
           {guestCheckout && (
             <div aria-live="polite" className="empty:hidden sm:col-span-2">
@@ -416,11 +454,6 @@ export default function CheckoutPage() {
             {checkoutRedirect === '/account#orders' && (
               <> <Link href={checkoutRedirect} className="underline">Review existing checkout</Link></>
             )}
-          </p>
-        )}
-        {(subscriptionSignInRequired || checkoutRedirect === '/login?redirect=/checkout') && (
-          <p className="mt-4 text-sm">
-            <Link href="/login?redirect=/checkout" className="underline">Sign in with a verified email</Link> to start a subscription.
           </p>
         )}
         {prepared ? (

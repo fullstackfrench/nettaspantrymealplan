@@ -62,6 +62,29 @@ test('sign-in return restores one-time cart once and keeps email out of browser 
   assert.equal(start.checkoutEmail(), email);
   assert.ok(!stored.includes(email));
   const afterRedirect = module();
-  assert.equal(afterRedirect.takeCheckoutCart()[0].quantity, 2);
-  assert.equal(afterRedirect.takeCheckoutCart().length, 0);
+  assert.equal(afterRedirect.takeCheckoutCart().lines[0].quantity, 2);
+  assert.equal(afterRedirect.takeCheckoutCart(), null);
+});
+
+test('subscription signup restores the selected plan and meals together, never as a guest order', () => {
+  let stored;
+  const sessionStorage = {
+    getItem: () => stored, setItem: (_, value) => { stored = value; }, removeItem: () => { stored = null; },
+  };
+  const cart = load('src/lib/checkout-return.ts', { sessionStorage });
+  const plan = { id: 'weekly-8', name: 'Weekly 8', includedCredits: 8, priceCents: 10500 };
+  const lines = ['side', 'entree'].map(subscriptionKind => ({
+    kind: 'subscription', subscriptionKind, quantity: 4, display: {},
+  }));
+  cart.rememberCheckout(lines, '', plan);
+  const restored = cart.takeCheckoutCart();
+  assert.equal(restored.plan.id, plan.id);
+  assert.equal(restored.lines.length, 2);
+  assert.equal(restored.lines[1].subscriptionKind, 'entree');
+  assert.equal(cart.takeCheckoutCart(), null);
+  cart.rememberCheckout(lines, '');
+  assert.equal(cart.takeCheckoutCart(), null);
+  cart.rememberCheckout(lines, '', plan);
+  stored = JSON.stringify({ ...JSON.parse(stored), expires: Date.now() - 1 });
+  assert.equal(cart.takeCheckoutCart(), null);
 });

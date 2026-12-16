@@ -35,7 +35,7 @@ export default function PlanPicker({ plans, subscriptionAction }: { plans: Publi
 
       {mode === 'subscription' && !subscriptionAction ? (
         <>
-          <p className="mt-5 text-sm text-ink/60">Choose a plan with half sides and half entrées. Skip or cancel any week.</p>
+          <p className="mt-5 text-sm text-ink/60">Choose a plan with half sides and half entrées. A verified account is required to subscribe. You can skip or cancel any week from your account.</p>
           {plans.length === 0 ? (
             <p className="mt-4 rounded-control bg-clay-100 p-4 text-sm text-brand-brick">No subscription plans are currently available.</p>
           ) : (
