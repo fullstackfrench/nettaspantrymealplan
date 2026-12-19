@@ -1,4 +1,5 @@
 'use client';
+import MealInstructions from '@/components/MealInstructions';
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -235,6 +236,7 @@ export default function AccountDashboard({
                       {item.meal_name_snapshot || item.meals?.name || 'Meal'}
                       {item.size_label_snapshot &&
                         ` — ${item.size_label_snapshot}`}
+                      <MealInstructions notes={item.special_instructions} />
                     </li>
                   ))}
                 </ul>

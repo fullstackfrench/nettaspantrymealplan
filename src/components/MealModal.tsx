@@ -11,12 +11,14 @@ export default function MealModal({ meal, onClose }: { meal: Meal | null; onClos
   const oneTimeSizes = useMemo(() => (meal?.meal_sizes ?? []).filter((size) => size.is_active && size.is_available_for_one_time && size.servings != null), [meal]);
   const subscriptionSizes = useMemo(() => (meal?.meal_sizes ?? []).filter((size) => size.is_active && size.is_available_for_subscription && size.servings != null), [meal]);
   const [selectedSizeId, setSelectedSizeId] = useState<string | null>(null);
+  const [instructions, setInstructions] = useState('');
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const descriptionId = useId();
 
   useEffect(() => {
+    setInstructions('');
     setSelectedSizeId(mode === 'one_time' && oneTimeSizes.length === 1 ? oneTimeSizes[0].id : null);
   }, [meal, mode, oneTimeSizes]);
 
@@ -26,7 +28,7 @@ export default function MealModal({ meal, onClose }: { meal: Meal | null; onClos
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose();
       if (event.key !== 'Tab' || !dialogRef.current) return;
-      const focusable = dialogRef.current.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])');
+      const focusable = dialogRef.current.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])');
       if (focusable.length === 0) return;
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
@@ -87,11 +89,24 @@ export default function MealModal({ meal, onClose }: { meal: Meal | null; onClos
               <p className="mt-6 text-sm text-clay-500">This meal is not currently available for subscriptions.</p>
             )}
 
+            <label className="mt-5 block text-sm font-bold text-brand-plum">
+              Special instructions <span className="font-normal text-ink/60">(optional)</span>
+              <textarea
+                rows={2}
+                maxLength={250}
+                value={instructions}
+                onChange={(event) => setInstructions(event.target.value)}
+                placeholder="For example, sauce on the side"
+                className="mt-2 block w-full resize-y rounded-control border border-brand-plum/20 p-3 text-base font-normal text-ink focus:border-brand-plum focus:outline-none focus:ring-1 focus:ring-brand-plum"
+              />
+              <span className="mt-1 block text-right text-xs font-normal text-ink/60">{instructions.length}/250</span>
+            </label>
+
             <div className="mt-7 grid gap-3 sm:grid-cols-[auto_1fr]">
               <button
                 onClick={() => {
-                  if (mode === 'one_time' && selectedSize) addOneTime(meal, selectedSize);
-                  if (mode === 'subscription' && subscriptionSize) addSubscription(meal, subscriptionSize);
+                  if (mode === 'one_time' && selectedSize) addOneTime(meal, selectedSize, instructions.trim());
+                  if (mode === 'subscription' && subscriptionSize) addSubscription(meal, subscriptionSize, instructions.trim());
                   onClose();
                 }}
                 disabled={!orderingOpen || (mode === 'one_time' ? !selectedSize : planFull || categoryFull || !subscriptionSize)}

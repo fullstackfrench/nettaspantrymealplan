@@ -145,3 +145,12 @@ if (process.env.KITCHEN_SAMPLE_PDF) {
     ],
   }))).then((bytes) => fs.writeFileSync(process.env.KITCHEN_SAMPLE_PDF, bytes));
 }
+
+test('kitchen sheet labels requests for individual portions of the same dish', async () => {
+  const order = fixture();
+  order.order_items[0].special_instructions = ['No onions', '', 'Sauce on side'];
+  const { text } = await readPdf(await kitchen.createKitchenPdf([order]));
+  assert.match(text, /Portion 1 - No onions/);
+  assert.match(text, /Portion 3 - Sauce on side/);
+  assert.doesNotMatch(text, /Portion 2/);
+});

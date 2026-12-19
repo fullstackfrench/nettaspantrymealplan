@@ -41,7 +41,7 @@ type ValidRequest = {
     city: string;
     delivery_notes: string;
   };
-  items: { mealId: string; mealSizeId: string; quantity: number }[];
+  items: { mealId: string; mealSizeId: string; instructions?: string[]; quantity: number }[];
 };
 
 function invalid(message: string) {
@@ -130,6 +130,12 @@ function parseRequest(value: unknown): ValidRequest | string {
       (item.quantity as number) > 1000
     )
       return 'Quantities must be positive whole numbers within the allowed limit.';
+    const notes = item.instructions ?? [];
+    if (!Array.isArray(notes) || (notes.length && notes.length !== item.quantity) ||
+        notes.some(note => typeof note !== 'string' || note.length > 250 || note.includes('\0'))) {
+      return 'Use up to 250 characters per meal for special instructions.';
+    }
+    const instructions = notes.map((note: string) => note.trim());
     const identity = `${item.mealId}:${item.mealSizeId}`;
     if (identities.has(identity)) return 'Duplicate order item.';
     identities.add(identity);
@@ -137,6 +143,7 @@ function parseRequest(value: unknown): ValidRequest | string {
       mealId: item.mealId,
       mealSizeId: item.mealSizeId,
       quantity: item.quantity as number,
+      ...(instructions.some(Boolean) ? { instructions } : {}),
     });
   }
 
@@ -207,6 +214,12 @@ export async function POST(request: Request) {
       );
     await afterAuth(user);
   }
+  const orderItems = parsed.items.map((item) => ({
+    meal_id: item.mealId,
+    meal_size_id: item.mealSizeId,
+    quantity: item.quantity,
+    special_instructions: item.instructions,
+  }));
   if (parsed.mode === 'subscription' && user?.email) {
     parsed.customer.email = user.email.trim().toLowerCase();
   }
@@ -262,9 +275,7 @@ export async function POST(request: Request) {
           p_contact_email: parsed.customer.email,
           p_delivery_zip: parsed.customer.zip,
           p_auth_user_id: user.id,
-          p_items: parsed.items.map((item) => ({
-            meal_id: item.mealId, meal_size_id: item.mealSizeId, quantity: item.quantity,
-          })),
+          p_items: orderItems,
           p_delivery_fee_cents: MEAL_DELIVERY_FEE_CENTS,
           p_tax_rate_bps: SALES_TAX_BPS,
           p_address: parsed.customer,
@@ -327,11 +338,7 @@ export async function POST(request: Request) {
     p_delivery_zip: parsed.customer.zip,
     p_auth_user_id: user?.id ?? null,
     p_account_email: user?.email ?? null,
-    p_items: parsed.items.map((item) => ({
-      meal_id: item.mealId,
-      meal_size_id: item.mealSizeId,
-      quantity: item.quantity,
-    })),
+    p_items: orderItems,
     p_deposit_per_container_cents: 0,
     p_delivery_fee_cents: MEAL_DELIVERY_FEE_CENTS,
     p_tax_rate_bps: SALES_TAX_BPS,

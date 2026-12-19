@@ -1,5 +1,6 @@
 'use client';
 
+import MealInstructions from '@/components/MealInstructions';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -128,6 +129,7 @@ export default function OrderDetailsModal({ orderId, onClose }: { orderId: strin
                   <p className="font-bold text-brand-plum">{item.meal_name_snapshot || 'Meal name not recorded'}</p>
                   <p className="mt-1 text-sm text-ink/65">{portionLabel(item.size_label_snapshot, item.servings_snapshot)}</p>
                   <p className="mt-1 text-sm text-ink/65">Quantity: {item.quantity} · {order.order_type === 'subscription' && item.unit_price_cents === 0 ? 'Included in subscription' : `${formatCents(item.unit_price_cents)} each`}</p>
+                  <MealInstructions notes={item.special_instructions} />
                 </div>
                 <p className="text-sm font-bold text-brand-plum">{order.order_type === 'subscription' && item.unit_price_cents === 0 ? 'Included' : formatCents(item.quantity * item.unit_price_cents)}</p>
               </li>)}

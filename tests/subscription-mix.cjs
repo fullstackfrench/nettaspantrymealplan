@@ -58,6 +58,7 @@ function cartHarness() {
   vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/lib/cart.tsx', 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
   }).outputText, { exports, window: { confirm: () => true, addEventListener() {}, removeEventListener() {}, setInterval: () => 1, clearInterval() {} }, fetch: async () => ({ ok: true, json: async () => ({ orderingOpen: true, closesAt: '2099-01-06T01:00:00Z', glassFeeCents: 5000 }) }), require(name) {
+    if (name === './checkout-return') return { takeCheckoutCart: () => null };
     if (name === 'react') return react;
     if (name === 'next/navigation') return { usePathname: () => '/menu' };
     if (name === 'react/jsx-runtime') return { jsx: (type, props) => { context.value = props.value; return null; } };
@@ -106,4 +107,23 @@ test('subscription desserts are rejected and one-time orders have no category ca
   assert.equal(render().totalCents, 14506);
   render().setChargeDeposit(false);
   assert.equal(render().totalCents, 9093);
+});
+
+test('meal requests stay with individual portions in both cart modes', async () => {
+  const render = cartHarness();
+  render();
+  await new Promise(setImmediate);
+  render().selectPlan(plan);
+  const side = meal('carrots', 'sides');
+  for (const add of ['addSubscription', 'addOneTime']) {
+    if (add === 'addOneTime') render().changeMode('one_time');
+    const cart = render();
+    cart[add](side, size, 'No butter');
+    cart[add](side, size);
+    cart[add](side, size, 'Extra pepper');
+    const line = render().lines[0];
+    assert.deepEqual([...line.instructions], ['No butter', '', 'Extra pepper']);
+    render().remove(line.id);
+    assert.deepEqual([...render().lines[0].instructions], ['No butter', '']);
+  }
 });

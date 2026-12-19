@@ -1,5 +1,6 @@
 'use client';
 
+import MealInstructions from '@/components/MealInstructions';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { rememberCheckout } from '@/lib/checkout-return';
@@ -229,6 +230,7 @@ export default function CheckoutPage() {
             mealId: line.mealId,
             mealSizeId: line.mealSizeId,
             quantity: line.quantity,
+            instructions: line.instructions,
           })),
         }),
       });
@@ -291,13 +293,14 @@ export default function CheckoutPage() {
                   {line.kind === 'one_time' &&
                     ` × ${formatCents(line.display.unitPriceCents)}`}
                 </div>
+                <MealInstructions notes={line.instructions} />
               </div>
               <button
                 onClick={() => remove(line.id)}
                 disabled={Boolean(prepared)}
                 className="text-sm text-black/40 hover:text-black disabled:cursor-not-allowed disabled:opacity-40"
               >
-                Remove one
+                {line.quantity > 1 && line.instructions?.some(Boolean) ? `Remove portion ${line.quantity}` : 'Remove one'}
               </button>
             </div>
           ))}

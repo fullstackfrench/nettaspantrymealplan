@@ -24,6 +24,7 @@ export type CartLine =
       kind: 'one_time';
       mealId: string;
       mealSizeId: string;
+      instructions?: string[];
       quantity: number;
       display: DisplayMeal & { unitPriceCents: number };
     }
@@ -33,9 +34,16 @@ export type CartLine =
       subscriptionKind: SubscriptionKind;
       mealId: string;
       mealSizeId: string;
+      instructions?: string[];
       quantity: number;
       display: DisplayMeal;
     };
+
+// Keep one slot per portion, including blank notes and carts saved before this field existed.
+function appendPortion(line: CartLine, note: string): CartLine {
+  const instructions = line.instructions ?? Array(line.quantity).fill('');
+  return { ...line, quantity: line.quantity + 1, instructions: [...instructions, note] };
+}
 
 export type SelectedPlan = {
   id: string;
@@ -53,8 +61,8 @@ interface CartState {
   selectedPlan: SelectedPlan | null;
   selectPlan: (plan: PublicSubscriptionPlan) => void;
   lines: CartLine[];
-  addOneTime: (meal: Meal, size: MealSize) => void;
-  addSubscription: (meal: Meal, size: MealSize) => void;
+  addOneTime: (meal: Meal, size: MealSize, note?: string) => void;
+  addSubscription: (meal: Meal, size: MealSize, note?: string) => void;
   remove: (lineId: string) => void;
   clear: () => void;
   totalMeals: number;
@@ -161,7 +169,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setSelectedPlan(next);
   }
 
-  function addOneTime(meal: Meal, size: MealSize) {
+  function addOneTime(meal: Meal, size: MealSize, note = '') {
     if (
       !orderingOpen || mode !== 'one_time' ||
       !meal.is_available_for_one_time ||
@@ -172,19 +180,20 @@ export function CartProvider({ children }: { children: ReactNode }) {
     const id = `one_time:${size.id}`;
     setLines((current) => {
       const found = current.find((line) => line.id === id);
-      if (found) return current.map((line) => line.id === id ? { ...line, quantity: line.quantity + 1 } : line);
+      if (found) return current.map((line) => line.id === id ? appendPortion(line, note) : line);
       return [...current, {
         id,
         kind: 'one_time',
         mealId: meal.id,
         mealSizeId: size.id,
+        instructions: [note],
         quantity: 1,
         display: { ...displayMeal(meal, size), unitPriceCents: size.price_cents },
       }];
     });
   }
 
-  function addSubscription(meal: Meal, size: MealSize) {
+  function addSubscription(meal: Meal, size: MealSize, note = '') {
     const kind = getSubscriptionKind(meal);
     if (
       !orderingOpen || mode !== 'subscription' ||
@@ -201,13 +210,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
         (line.kind === 'subscription' && line.subscriptionKind === kind ? line.quantity : 0), 0);
       if (categoryCount >= selectedPlan.includedCredits / 2) return current;
       const found = current.find((line) => line.id === id);
-      if (found) return current.map((line) => line.id === id ? { ...line, quantity: line.quantity + 1 } : line);
+      if (found) return current.map((line) => line.id === id ? appendPortion(line, note) : line);
       return [...current, {
         id,
         kind: 'subscription',
         subscriptionKind: kind,
         mealId: meal.id,
         mealSizeId: size.id,
+        instructions: [note],
         quantity: 1,
         display: displayMeal(meal, size),
       }];
@@ -216,7 +226,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   function remove(lineId: string) {
     setLines((current) => current
-      .map((line) => line.id === lineId ? { ...line, quantity: line.quantity - 1 } : line)
+      .map((line) => line.id === lineId ? { ...line, quantity: line.quantity - 1, instructions: line.instructions?.slice(0, -1) } : line)
       .filter((line) => line.quantity > 0));
   }
 

@@ -13,7 +13,7 @@ insert into weekly_menus(id,week_start,is_published) values('95000000-0000-4000-
 insert into weekly_menu_items(menu_id,meal_id) values('95000000-0000-4000-8000-000000000001','93000000-0000-4000-8000-000000000001');
 do $$
 declare
- items jsonb:='[{"meal_id":"93000000-0000-4000-8000-000000000001","meal_size_id":"94000000-0000-4000-8000-000000000001","quantity":1}]';
+ items jsonb:='[{"meal_id":"93000000-0000-4000-8000-000000000001","meal_size_id":"94000000-0000-4000-8000-000000000001","quantity":1,"special_instructions":["No onions"]}]';
  first_order record; next_order record; credited record; named record; change customer_order_changes%rowtype;
  addr jsonb:='{"address_line1":"1 Test St","city":"Raleigh","zip":"27601"}';
 begin
@@ -34,6 +34,9 @@ begin
  change:=begin_customer_order_change('91000000-0000-4000-8000-000000000001',first_order.order_id,gen_random_uuid(),'edit',jsonb_set(items,'{0,quantity}','2'),addr);
  if change.new_total_cents<>19486 then raise exception 'Edit changed the one-time fee'; end if;
  perform finish_customer_order_change(change.id);
+ if (select special_instructions from order_items where order_id=first_order.order_id) is distinct from array['No onions',''] then
+   raise exception 'Checkout instructions did not survive quantity increase';
+ end if;
  if (select tax_cents from orders where id=first_order.order_id)<>1486 then raise exception 'Edit tax incorrect'; end if;
  if (select subtotal_cents from orders where id=first_order.order_id)<>12000 then raise exception 'Fee included in food subtotal'; end if;
  change:=begin_customer_order_change('91000000-0000-4000-8000-000000000001',first_order.order_id,gen_random_uuid(),'cancel','[]','{}');

@@ -18,6 +18,7 @@ export type KitchenOrder = {
     size_label_snapshot: string | null;
     servings_snapshot: number | null;
     quantity: number;
+    special_instructions?: string[] | null;
     meals: { name: string } | null;
   }[];
 };
@@ -28,7 +29,7 @@ export async function loadKitchenOrders(db: SupabaseClient): Promise<KitchenOrde
   const batchSize = 500;
   for (let offset = 0; ; offset += batchSize) {
     const result = await db.from('orders')
-      .select('id,contact_name,delivery_date,status,fulfillment_status,payment_status,needs_meal_selection,customers(full_name),order_items(id,meal_name_snapshot,size_label_snapshot,servings_snapshot,quantity,meals(name))')
+      .select('id,contact_name,delivery_date,status,fulfillment_status,payment_status,needs_meal_selection,customers(full_name),order_items(id,meal_name_snapshot,size_label_snapshot,servings_snapshot,quantity,special_instructions,meals(name))')
       .not('fulfillment_status', 'in', '(delivered,canceled)')
       .order('delivery_date', { ascending: true, nullsFirst: false })
       .order('created_at', { ascending: false })
@@ -132,7 +133,11 @@ export async function createKitchenPdf(orders: KitchenOrder[], generatedAt = new
   for (const order of orders) {
     const items = [...(order.order_items ?? [])].sort((a, b) => a.id.localeCompare(b.id));
     const rows = items.length ? items.map((item) => [
-      item.meal_name_snapshot?.trim() || item.meals?.name || 'Meal name not recorded',
+      [
+        item.meal_name_snapshot?.trim() || item.meals?.name || 'Meal name not recorded',
+        ...(item.special_instructions ?? []).map((note, index) =>
+          note && `${item.quantity > 1 ? 'Portion ' + (index + 1) : 'Request'} - ${note}`),
+      ].filter(Boolean).join(' / '),
       String(item.quantity), portionLabel(item.size_label_snapshot, item.servings_snapshot),
     ]) : [[order.needs_meal_selection ? 'Meal selection needed — review before prep' : 'No meal items recorded — review before prep', '—', '—']];
     const wrapped = rows.map((row) => row.map((cell, column) => wrap(cell, widths[column] - 16, 10, normal)));

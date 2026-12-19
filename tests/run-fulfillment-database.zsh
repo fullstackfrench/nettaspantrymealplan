@@ -23,6 +23,7 @@ for file in tests/fulfillment-bootstrap.sql supabase/schema.sql \
   tests/fulfillment-legacy-fixtures.sql \
   supabase/migrations/20261027_order_fulfillment.sql \
   supabase/migrations/20261215_credited_renewals.sql \
+  supabase/migrations/20261219_meal_instructions.sql \
   tests/fulfillment-database.sql \
   tests/fixed-sales-tax.sql tests/subscription-mix-database.sql tests/holiday-orders.sql \
   supabase/migrations/20261208_subscription_checkout_guard.sql \

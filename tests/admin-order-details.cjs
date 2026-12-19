@@ -105,7 +105,7 @@ function renderDetails(orderOverrides = {}) {
     customers: { full_name: 'Current Customer', address_line1: '99 Current St', delivery_notes: 'Current instructions', phone: '555-1234', containers_out: 3, deposit_held_cents: 900 },
     subtotal_cents: 6000, tax_cents: 578, deposit_cents: 0, glass_fee_cents: 5000, delivery_fee_cents: 1000, total_cents: 12578, payment_status: 'paid', containers_issued: 3,
     order_items: [
-      { id: 'half', meal_name_snapshot: 'Historical meal', size_label_snapshot: 'Half', servings_snapshot: 2, quantity: 2, unit_price_cents: 1500, meals: { name: 'Current menu name' } },
+      { id: 'half', special_instructions: ['', 'No onions'], meal_name_snapshot: 'Historical meal', size_label_snapshot: 'Half', servings_snapshot: 2, quantity: 2, unit_price_cents: 1500, meals: { name: 'Current menu name' } },
       { id: 'whole', meal_name_snapshot: 'Second meal', size_label_snapshot: 'Whole', servings_snapshot: 4, quantity: 1, unit_price_cents: 3000 },
     ], ...orderOverrides,
   };
@@ -114,6 +114,7 @@ function renderDetails(orderOverrides = {}) {
     react: { ...React, useState: () => [states.shift(), () => {}], useEffect() {}, useId: () => 'order-title', useRef: () => ({ current: true }) },
     'next/navigation': { useRouter: () => ({ refresh() {} }) },
     'next/link': { default: ({ children, ...props }) => React.createElement('a', props, children) },
+    '@/components/MealInstructions': load('src/components/MealInstructions.tsx'),
     '@/components/ui/Dialog': { default: ({ children }) => React.createElement('div', null, children) },
     '@/app/admin/orders/actions': {},
     '@/lib/constants': { formatCents: n => `$${(n / 100).toFixed(2)}` },
@@ -123,7 +124,7 @@ function renderDetails(orderOverrides = {}) {
 }
 test('modal displays saved delivery fields, mixed portion snapshots and stored payment amounts', () => {
   const html = renderDetails();
-  for (const text of ['12 Saved St', 'Unit 7', '27701', 'Saved instructions', 'Half (serves 2)', 'Whole (serves 4)', 'Historical meal', '$125.78', '$50.00']) assert(html.includes(text), text);
+  for (const text of ['Portion 2 · No onions', '12 Saved St', 'Unit 7', '27701', 'Saved instructions', 'Half (serves 2)', 'Whole (serves 4)', 'Historical meal', '$125.78', '$50.00']) assert(html.includes(text), text);
   for (const text of ['99 Current St', 'Current instructions', 'Current menu name']) assert(!html.includes(text), text);
 });
 test('missing historical addresses are not substituted with the current profile address', () => {

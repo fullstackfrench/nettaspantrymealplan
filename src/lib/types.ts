@@ -159,6 +159,7 @@ export interface OrderItem {
   order_id: string;
   meal_id: string;
   meal_size_id: string | null;
+  special_instructions?: string[] | null;
   meal_name_snapshot: string | null;
   size_label_snapshot: string | null;
   servings_snapshot: number | null;
