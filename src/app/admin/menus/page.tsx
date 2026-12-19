@@ -99,7 +99,7 @@ export default async function MenusAdmin({
             </div>
 
             <p className="mt-2 text-sm text-ink/55">
-              Tick the meals you&apos;re cooking this week. {included.size} selected.
+              Search or filter meals to add them to this week’s menu. {included.size} selected.
             </p>
 
             <MenuEmailPanel initialCopy={defaultMenuEmailCopy(selected.week_start)} key={`email-${selected.id}`} menuId={selected.id} resendConfigured={Boolean(process.env.RESEND_API_KEY)} />

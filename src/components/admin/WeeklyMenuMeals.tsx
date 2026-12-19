@@ -19,38 +19,50 @@ export default function WeeklyMenuMeals({ menuId, meals, includedIds }: {
   const eligible = meals.filter((meal) => meal.is_active || included.has(meal.id));
   const editing = meals.find((meal) => meal.id === editingId);
 
+  const selectedMeals = meals.filter((meal) => included.has(meal.id));
+
+  function renderMeal(meal: Meal, inMenu: boolean) {
+    const isIn = included.has(meal.id);
+    return (
+      <div key={meal.id} className="flex flex-col gap-3 p-4 min-[420px]:flex-row min-[420px]:items-center">
+        <div className="min-w-0 flex-1">
+          <span className="block font-bold text-brand-plum">{meal.name}</span>
+          {meal.subtitle && <span className="mt-1 block text-sm text-ink/55">{meal.subtitle}</span>}
+          {!meal.is_active && <span className="status-badge mt-2 bg-clay-100 text-brand-brick">Hidden from customers</span>}
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <button type="button" aria-haspopup="dialog" aria-label={`Edit ${meal.name}`}
+            onClick={() => { setNotice(null); setEditingId(meal.id); }}
+            className="min-h-11 flex-1 rounded-full px-4 py-2 text-sm font-bold text-brand-plum ring-1 ring-brand-plum/20 transition hover:bg-brand-plum/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-plum min-[420px]:flex-none">
+            Edit
+          </button>
+          <form action={setMenuItem} className="flex-1 min-[420px]:flex-none">
+            <input type="hidden" name="menu_id" value={menuId} />
+            <input type="hidden" name="meal_id" value={meal.id} />
+            <input type="hidden" name="include" value={String(!isIn)} />
+            <button disabled={isIn && !inMenu} className={`min-h-11 w-full rounded-full px-4 py-2 text-sm font-bold transition min-[420px]:w-auto ${isIn && !inMenu ? 'bg-moss-600 text-white' : 'text-brand-plum ring-1 ring-brand-plum/20 hover:bg-brand-plum/5'}`}>
+              {inMenu ? 'Remove' : isIn ? 'On the menu' : 'Add'}
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <>
       <p role="status" className="mt-3 text-sm font-medium text-moss-700">{notice}</p>
       <MealLibraryBrowser meals={eligible}>
-        {eligible.map((meal) => {
-          const isIn = included.has(meal.id);
-          return (
-            <div key={meal.id} className="flex flex-col gap-3 p-4 min-[420px]:flex-row min-[420px]:items-center">
-              <div className="min-w-0 flex-1">
-                <span className="block font-bold text-brand-plum">{meal.name}</span>
-                {meal.subtitle && <span className="mt-1 block text-sm text-ink/55">{meal.subtitle}</span>}
-                {!meal.is_active && <span className="status-badge mt-2 bg-clay-100 text-brand-brick">Hidden from customers</span>}
-              </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <button type="button" aria-haspopup="dialog" aria-label={`Edit ${meal.name}`}
-                  onClick={() => { setNotice(null); setEditingId(meal.id); }}
-                  className="min-h-11 flex-1 rounded-full px-4 py-2 text-sm font-bold text-brand-plum ring-1 ring-brand-plum/20 transition hover:bg-brand-plum/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-plum min-[420px]:flex-none">
-                  Edit
-                </button>
-                <form action={setMenuItem} className="flex-1 min-[420px]:flex-none">
-                  <input type="hidden" name="menu_id" value={menuId} />
-                  <input type="hidden" name="meal_id" value={meal.id} />
-                  <input type="hidden" name="include" value={String(!isIn)} />
-                  <button className={`min-h-11 w-full rounded-full px-4 py-2 text-sm font-bold transition min-[420px]:w-auto ${isIn ? 'bg-moss-600 text-white' : 'text-brand-plum ring-1 ring-brand-plum/20 hover:bg-brand-plum/5'}`}>
-                    {isIn ? 'On the menu' : 'Add'}
-                  </button>
-                </form>
-              </div>
-            </div>
-          );
-        })}
+        {eligible.map((meal) => renderMeal(meal, false))}
       </MealLibraryBrowser>
+      <section className="admin-card mt-5 divide-y divide-brand-plum/10" aria-labelledby="menu-contents">
+        <h3 id="menu-contents" className="p-4 font-display text-lg font-bold text-brand-plum">
+          Meals on this menu ({selectedMeals.length})
+        </h3>
+        {selectedMeals.length ? selectedMeals.map((meal) => renderMeal(meal, true)) : (
+          <p className="p-4 text-sm text-ink/60">No meals added yet. Search above and choose Add to start this menu.</p>
+        )}
+      </section>
       {editing && (
         <Dialog titleId="weekly-meal-editor-title" onClose={() => { if (!saving) setEditingId(null); }}>
           <header className="flex shrink-0 items-start justify-between gap-4 border-b border-brand-plum/10 bg-white px-5 py-4 sm:px-6">
