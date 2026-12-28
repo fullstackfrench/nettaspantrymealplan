@@ -4,7 +4,7 @@ const test = require('node:test'),
   path = require('node:path'),
   vm = require('node:vm'),
   ts = require('typescript');
-function scenario({ foreign = false, missing = false } = {}) {
+function scenario({ paused = false, foreign = false, missing = false } = {}) {
   const updates = [],
     filters = [];
   const customer = { id: 'customer-own', stripe_customer_id: 'cus_own' };
@@ -89,6 +89,7 @@ function scenario({ foreign = false, missing = false } = {}) {
     {
       exports: e,
       require(name) {
+        if (name === '@/lib/constants') return { SUBSCRIPTIONS_PAUSED: paused, PLAN_NOTICE: 'Plans paused' };
         if (name === 'next/cache') return { revalidatePath() {} };
         if (name.includes('account/server'))
           return {
@@ -170,4 +171,11 @@ test('plan changes replace the existing price without immediate proration', asyn
       .included_credits_snapshot,
     6,
   );
+});
+
+test('paused plans prevent restarts, scheduled skips and plan changes but allow pause and cancellation', async () => {
+  const s = scenario({ paused: true });
+  for (const op of ['resume', 'skip', 'plan']) assert.equal((await s.run(op)).error, 'Plans paused');
+  assert.equal(s.updates.length, 0);
+  for (const op of ['pause', 'cancel']) assert.ok((await s.run(op)).message);
 });

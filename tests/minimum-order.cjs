@@ -39,7 +39,7 @@ test('historical subscriptions retain their saved recurring delivery and one-tim
   return q;
  } };
  const payments = load('src/lib/account/payments.ts', {
-  '@/lib/sales-tax': load('src/lib/sales-tax.ts'), '@/lib/stripe-sales-tax': { ensureSalesTaxRate: async () => 'txr_test' }, 'server-only': {}, './plan-prices': {}, './subscription-checkout': subscriptionCheckout, './subscription-policy': subscriptionPolicy, '@/lib/minimum-order': minimum,
+  '@/lib/sales-tax': load('src/lib/sales-tax.ts'), '@/lib/stripe-sales-tax': { ensureSalesTaxRate: async () => 'txr_test' }, '@/lib/constants': { SUBSCRIPTIONS_PAUSED: false }, 'server-only': {}, './plan-prices': {}, './subscription-checkout': subscriptionCheckout, './subscription-policy': subscriptionPolicy, '@/lib/minimum-order': minimum,
   './ordering-policy': { assertWeeklyOrderingOpen: async () => {} },
   '@/lib/supabase/server': { createAdminClient: () => db },
   './server': { siteOrigin: () => 'https://example.com', stripeClient: () => ({ checkout: { sessions: {
@@ -77,7 +77,7 @@ test('existing Stripe checkouts cannot bypass the server food minimum', async ()
    stripe_checkout_session_id: 'cs_existing', customer_change_id: null,
   } }) };
   const payments = load('src/lib/account/payments.ts', {
-   '@/lib/sales-tax': load('src/lib/sales-tax.ts'), '@/lib/stripe-sales-tax': { ensureSalesTaxRate: async () => 'txr_test' }, 'server-only': {}, './plan-prices': {}, './subscription-checkout': subscriptionCheckout, './subscription-policy': subscriptionPolicy, '@/lib/minimum-order': minimum, './ordering-policy': { assertWeeklyOrderingOpen: async () => {} },
+   '@/lib/sales-tax': load('src/lib/sales-tax.ts'), '@/lib/stripe-sales-tax': { ensureSalesTaxRate: async () => 'txr_test' }, '@/lib/constants': { SUBSCRIPTIONS_PAUSED: false }, 'server-only': {}, './plan-prices': {}, './subscription-checkout': subscriptionCheckout, './subscription-policy': subscriptionPolicy, '@/lib/minimum-order': minimum, './ordering-policy': { assertWeeklyOrderingOpen: async () => {} },
    '@/lib/supabase/server': { createAdminClient: () => ({ from: () => q }) },
    './server': { stripeClient: () => { stripeCalls++; return { checkout: { sessions: {
     retrieve: async () => ({ status: 'open', url: 'https://checkout.example.test' }),

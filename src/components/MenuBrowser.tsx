@@ -1,5 +1,6 @@
 'use client';
 
+import { SUBSCRIPTIONS_PAUSED, PLAN_NOTICE } from '@/lib/constants';
 import { useEffect, useMemo, useState } from 'react';
 import FilterBar from './FilterBar';
 import MealCard from './MealCard';
@@ -35,7 +36,9 @@ export default function MenuBrowser({ meals, plans, subscriptionAction }: { meal
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10">
-      <PlanPicker plans={plans} subscriptionAction={subscriptionAction} />
+      {SUBSCRIPTIONS_PAUSED ? (
+        <p className="rounded-panel bg-moss-50 p-4 text-moss-700">{PLAN_NOTICE}</p>
+      ) : <PlanPicker plans={plans} subscriptionAction={subscriptionAction} />}
       {subscriptionAction && mode === 'subscription' && totalMeals > 0 ? null : <>
       <p role="status"  className="mt-5 rounded-control bg-cream p-4 text-sm font-semibold text-brand-plum">
         {orderingOpen ? 'Order by Monday at 8:00 p.m. Eastern for this menu.' : 'New orders are closed for this menu. Ordering resumes when the next menu is published.'}

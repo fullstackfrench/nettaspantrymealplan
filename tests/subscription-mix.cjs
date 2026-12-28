@@ -63,7 +63,7 @@ function cartHarness() {
     if (name === 'next/navigation') return { usePathname: () => '/menu' };
     if (name === 'react/jsx-runtime') return { jsx: (type, props) => { context.value = props.value; return null; } };
     if (name === './sales-tax') return load(path.resolve('src/lib/sales-tax.ts'));
-    if (name === './constants') return load(path.resolve('src/lib/constants.ts'));
+    if (name === './constants') return { ...load(path.resolve('src/lib/constants.ts')), SUBSCRIPTIONS_PAUSED: false };
     if (name === './subscription-mix') return { getSubscriptionKind, subscriptionMix };
     throw new Error(name);
   } });

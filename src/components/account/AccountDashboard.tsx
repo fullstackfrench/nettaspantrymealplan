@@ -1,4 +1,5 @@
 'use client';
+import { SUBSCRIPTIONS_PAUSED, PLAN_NOTICE } from '@/lib/constants';
 import MealInstructions from '@/components/MealInstructions';
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -282,7 +283,7 @@ export default function AccountDashboard({
                   </div>
                 ) : (
                   <div className="flex flex-wrap gap-2">
-                    {order.status === 'pending' && (
+                    {order.status === 'pending' && !(SUBSCRIPTIONS_PAUSED && order.order_type === 'subscription') && (
                       <button
                         disabled={busy}
                         type="button"
@@ -349,7 +350,8 @@ export default function AccountDashboard({
             More than one subscription can still bill or resume. Contact Chef Netta to confirm which plan to keep.
           </p>
         )}
-        {subscriptions.length === 0 && (
+        {SUBSCRIPTIONS_PAUSED && <p className="mt-4">{PLAN_NOTICE}</p>}
+        {!SUBSCRIPTIONS_PAUSED && subscriptions.length === 0 && (
           <p className="admin-empty-state mt-4">
             You have no subscriptions yet.{' '}
             <Link href="/menu" className="underline">
@@ -376,7 +378,9 @@ export default function AccountDashboard({
               {holdsSubscriptionSlot(sub.status) && !sub.stripe_discovered && (
                 <>
                   <div className="flex flex-wrap gap-2">
-                    {(sub.status === 'paused' || sub.cancel_at_period_end
+                    {(SUBSCRIPTIONS_PAUSED
+                      ? sub.cancel_at_period_end ? [] : sub.status === 'paused' ? ['cancel'] : ['pause', 'cancel']
+                      : sub.status === 'paused' || sub.cancel_at_period_end
                       ? ['resume']
                       : ['skip', 'pause', 'cancel']
                     ).map((operation) => (
@@ -409,7 +413,7 @@ export default function AccountDashboard({
                       </button>
                     ))}
                   </div>
-                  <form
+                  {!SUBSCRIPTIONS_PAUSED && <form
                     className="flex flex-wrap items-end gap-3"
                     onSubmit={(event) => {
                       event.preventDefault();
@@ -436,7 +440,7 @@ export default function AccountDashboard({
                     <button disabled={busy} className="admin-secondary-button">
                       Update plan
                     </button>
-                  </form>
+                  </form>}
                   <button
                     disabled={busy}
                     type="button"

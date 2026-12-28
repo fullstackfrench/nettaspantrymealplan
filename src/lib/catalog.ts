@@ -1,3 +1,4 @@
+import { SUBSCRIPTIONS_PAUSED } from '@/lib/constants';
 import 'server-only';
 
 import { createServerClient } from '@/lib/supabase/server';
@@ -66,6 +67,7 @@ export async function getPublicMealBySlug(slug: string): Promise<Meal | null> {
 }
 
 export async function getActiveSubscriptionPlans(): Promise<PublicSubscriptionPlan[]> {
+  if (SUBSCRIPTIONS_PAUSED) return [];
   const supabase = createServerClient();
   const { data, error } = await supabase
     .from('subscription_plans')

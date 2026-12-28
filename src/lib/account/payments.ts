@@ -1,3 +1,4 @@
+import { SUBSCRIPTIONS_PAUSED, PLAN_NOTICE } from '@/lib/constants';
 import 'server-only';
 import { ensurePlanPrice } from './plan-prices';
 import { createAdminClient } from '@/lib/supabase/server';
@@ -31,6 +32,7 @@ export async function createOrderCheckout(
     throw new Error('This order is not available for payment.');
   assertOrderMinimum(order.subtotal_cents);
   const recurring = order.order_type === 'subscription';
+  if (recurring && SUBSCRIPTIONS_PAUSED) throw new Error(PLAN_NOTICE);
   if (!recurring) await assertWeeklyOrderingOpen(admin, order.week_start);
   const stripe = stripeClient();
   if (recurring) {

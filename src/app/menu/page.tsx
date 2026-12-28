@@ -1,3 +1,4 @@
+import { SUBSCRIPTIONS_PAUSED } from '@/lib/constants';
 import MenuBrowser from '@/components/MenuBrowser';
 import { getActiveSubscriptionPlans, getWeeklyMenuMeals } from '@/lib/catalog';
 import { subscriptionAccess } from '@/lib/account/subscription-access';
@@ -9,7 +10,7 @@ export const revalidate = 60;
 export default async function MenuPage() {
   let meals: Meal[] = [];
   let plans: PublicSubscriptionPlan[] = [];
-  const access = await subscriptionAccess().catch(() => null);
+  const access = SUBSCRIPTIONS_PAUSED ? null : await subscriptionAccess().catch(() => null);
   let loadFailed = false;
   try {
     [meals, plans] = await Promise.all([getWeeklyMenuMeals(), getActiveSubscriptionPlans()]);

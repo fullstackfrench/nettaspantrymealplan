@@ -1,3 +1,4 @@
+import { SUBSCRIPTIONS_PAUSED, PLAN_NOTICE } from '@/lib/constants';
 import Link from 'next/link';
 import { GLASS_CONTAINER_DEPOSIT_CENTS, formatCents } from '@/lib/constants';
 
@@ -32,7 +33,11 @@ export default function HowItWorksPage() {
         </p>
       </Section>
 
-      <Section n="03" title="Subscriptions vs. one-time boxes">
+      {SUBSCRIPTIONS_PAUSED ? (
+        <Section n="03" title="One-time boxes">
+          <p>{PLAN_NOTICE} Each order is a separate purchase with no automatic renewal.</p>
+        </Section>
+      ) : <Section n="03" title="Subscriptions vs. one-time boxes">
         <p>
           A weekly subscription gets you the lowest per-meal price and a standing delivery
           slot. You choose your meals each week, and you can skip, pause, or cancel any time
@@ -41,7 +46,7 @@ export default function HowItWorksPage() {
         <p>
           Prefer no commitment? Build a one-time box. The same one-time, non-refundable glass-container deposit applies to your first paid order.
         </p>
-      </Section>
+      </Section>}
       </div>
 
       <Link

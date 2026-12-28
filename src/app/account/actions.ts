@@ -1,4 +1,5 @@
 'use server';
+import { SUBSCRIPTIONS_PAUSED, PLAN_NOTICE } from '@/lib/constants';
 import { canCancelOrder, canEditOrder } from '@/lib/account/policy';
 import { ensurePlanPrice } from '@/lib/account/plan-prices';
 import { revalidatePath } from 'next/cache';
@@ -179,6 +180,9 @@ export async function manageSubscription(form: FormData) {
     )
       throw new Error('Subscription ownership could not be verified.');
     const operation = String(form.get('operation'));
+    if (SUBSCRIPTIONS_PAUSED && operation !== 'pause' && operation !== 'cancel') {
+      throw new Error(PLAN_NOTICE);
+    }
     let values: Record<string, unknown> = {};
     if (operation === 'cancel') {
       await stripe.subscriptions.update(remote.id, {

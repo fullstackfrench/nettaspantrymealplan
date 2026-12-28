@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { takeCheckoutCart } from './checkout-return';
 import { orderTaxCents } from './sales-tax';
 import { usePathname } from 'next/navigation';
-import { GLASS_CONTAINER_DEPOSIT_CENTS, MEAL_DELIVERY_FEE_CENTS } from './constants';
+import { SUBSCRIPTIONS_PAUSED, GLASS_CONTAINER_DEPOSIT_CENTS, MEAL_DELIVERY_FEE_CENTS } from './constants';
 import type { Meal, MealSize, PublicSubscriptionPlan } from './types';
 import { getSubscriptionKind, subscriptionMix, type SubscriptionKind } from './subscription-mix';
 
@@ -98,13 +98,13 @@ function displayMeal(meal: Meal, size: MealSize): DisplayMeal {
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const [mode, setMode] = useState<OrderMode>('subscription');
+  const [mode, setMode] = useState<OrderMode>(SUBSCRIPTIONS_PAUSED ? 'one_time' : 'subscription');
   const [selectedPlan, setSelectedPlan] = useState<SelectedPlan | null>(null);
   const [lines, setLines] = useState<CartLine[]>([]);
   useEffect(() => {
     if (pathname !== '/checkout') return;
     const saved = takeCheckoutCart();
-    if (saved && !lines.length && !selectedPlan) {
+    if (saved && !(SUBSCRIPTIONS_PAUSED && saved.plan) && !lines.length && !selectedPlan) {
       setMode(saved.plan ? 'subscription' : 'one_time');
       setSelectedPlan(saved.plan);
       setLines(saved.lines);
@@ -144,7 +144,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const totalMeals = lines.reduce((sum, line) => sum + line.quantity, 0);
 
   function changeMode(nextMode: OrderMode) {
-    if (nextMode === mode) return;
+    if (nextMode === mode || (SUBSCRIPTIONS_PAUSED && nextMode === 'subscription')) return;
     if (lines.length > 0 && !window.confirm('Switching order type will clear your current selections. Continue?')) {
       return;
     }

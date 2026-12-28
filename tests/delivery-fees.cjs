@@ -42,7 +42,7 @@ test('new one-time and subscription checkouts store zero delivery despite browse
         '@/lib/account/stripe-subscriptions': { reconcileCustomerSubscriptions: async () => false }, '@/lib/minimum-order': minimum,
         '@/lib/account/minimum-order': { assertSelectionMinimum: async () => {} },
         '@/lib/account/ordering-policy': { assertWeeklyOrderingOpen: async () => {} },
-        '@/lib/sales-tax': tax, '@/lib/constants': constants,
+        '@/lib/sales-tax': tax, '@/lib/constants': { ...constants, SUBSCRIPTIONS_PAUSED: false },
         'next/server': { NextResponse: { json: (body, options = {}) => ({ body, status: options.status ?? 200 }) } },
         '@/lib/supabase/server': { createAdminClient: () => db, createSessionClient: () => ({ auth: { getUser: async () => ({ data: { user: mode === 'subscription' ?
           { id: 'user', email: 'verified@example.test', email_confirmed_at: 'yes' } : null } }) } }) },
@@ -78,7 +78,7 @@ test('Stripe omits delivery for new free-delivery orders and preserves saved his
       }; return q;
     } };
     const payments = load('src/lib/account/payments.ts', {
-      'server-only': {}, './plan-prices': {},
+      '@/lib/constants': { SUBSCRIPTIONS_PAUSED: false }, 'server-only': {}, './plan-prices': {},
       './subscription-checkout': subscriptionCheckout, './subscription-policy': subscriptionPolicy, '@/lib/minimum-order': minimum,
       '@/lib/sales-tax': tax, '@/lib/stripe-sales-tax': { ensureSalesTaxRate: async () => 'txr_test' },
       './ordering-policy': { assertWeeklyOrderingOpen: async () => {} },
@@ -108,7 +108,7 @@ test('Stripe omits delivery for new free-delivery orders and preserves saved his
 test('subscription checkout requires verified sign-in and stops if Stripe finds an existing plan', async () => {
   const uuid = '11111111-1111-4111-8111-111111111111';
   const verified = { id: 'user', email: 'verified@example.test', email_confirmed_at: 'yes' };
-  for (const user of [null, { ...verified, email_confirmed_at: null }, verified]) {
+  for (const [user, paused] of [[null, false], [{ ...verified, email_confirmed_at: null }, false], [verified, false], [verified, true]]) {
     let stripeChecks = 0;
     const q = { select() { return q; }, eq() { return q; }, not() { return q; },
       limit: async () => ({ data: [], error: null }),
@@ -125,7 +125,7 @@ test('subscription checkout requires verified sign-in and stops if Stripe finds 
       },
       '@/lib/minimum-order': minimum, '@/lib/account/minimum-order': {},
       '@/lib/account/ordering-policy': { assertWeeklyOrderingOpen: async () => {} },
-      '@/lib/sales-tax': tax, '@/lib/constants': constants,
+      '@/lib/sales-tax': tax, '@/lib/constants': { ...constants, SUBSCRIPTIONS_PAUSED: paused },
       'next/server': { NextResponse: { json: (body, options = {}) => ({ body, status: options.status ?? 200 }) } },
       '@/lib/supabase/server': {
         createAdminClient: () => ({ from: () => q, rpc() { assert.fail('Should not reserve checkout'); } }),
@@ -137,6 +137,12 @@ test('subscription checkout requires verified sign-in and stops if Stripe finds 
       customer: { name: 'Customer', email: 'other@example.test', address_line1: '12 Test Street', city: 'Durham', zip: '27701' },
       items: [{ mealId: uuid, mealSizeId: uuid, quantity: 6 }],
     }) });
+    if (paused) {
+      assert.equal(result.status, 400);
+      assert.equal(result.body.error, constants.PLAN_NOTICE);
+      assert.equal(stripeChecks, 0);
+      continue;
+    }
     assert.equal(result.status, user === verified ? 409 : 401);
     assert.equal(stripeChecks, user === verified ? 1 : 0);
     assert.equal(result.body.redirect, user === verified ? '/account#subscriptions' : '/login?redirect=/checkout');

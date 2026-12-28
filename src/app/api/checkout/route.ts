@@ -1,3 +1,4 @@
+import { SUBSCRIPTIONS_PAUSED, PLAN_NOTICE } from '@/lib/constants';
 import { createOrderCheckout } from '@/lib/account/payments';
 import { subscriptionAccess } from '@/lib/account/subscription-access';
 import { stripeClient } from '@/lib/account/server';
@@ -63,6 +64,7 @@ function parseRequest(value: unknown): ValidRequest | string {
 
   const rawPlanId = body.subscriptionPlanId;
   if (mode === 'subscription') {
+    if (SUBSCRIPTIONS_PAUSED) return PLAN_NOTICE;
     if (typeof rawPlanId !== 'string' || !UUID_PATTERN.test(rawPlanId)) {
       return 'A valid subscription plan is required.';
     }

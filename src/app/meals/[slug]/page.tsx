@@ -1,3 +1,4 @@
+import { SUBSCRIPTIONS_PAUSED } from '@/lib/constants';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getPublicMealBySlug } from '@/lib/catalog';
@@ -34,7 +35,7 @@ export default async function MealDetailPage({ params }: { params: { slug: strin
               </div>
             </div>
           )}
-          {meal.is_available_for_subscription && subscriptionSize && (
+          {!SUBSCRIPTIONS_PAUSED && meal.is_available_for_subscription && subscriptionSize && (
             <div className="mt-6 rounded-control bg-moss-50 p-4 text-sm text-moss-700">Subscription size: <strong>{subscriptionSize.label} · Feeds {subscriptionSize.servings}</strong></div>
           )}
           <Link href="/menu" className="mt-8 inline-flex min-h-12 items-center justify-center rounded-full bg-brand-plum px-6 py-3 text-sm font-bold text-white shadow-soft transition hover:bg-[#542043]">Choose from the menu</Link>

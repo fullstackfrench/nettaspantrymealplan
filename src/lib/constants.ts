@@ -52,3 +52,7 @@ export function normalizeDeliveryZip(zip: string): string | null {
 export function formatCents(cents: number): string {
   return `$${(cents / 100).toFixed(2)}`;
 }
+
+// Set to false and redeploy to reopen plans. Stripe renewals are managed separately.
+export const SUBSCRIPTIONS_PAUSED = true;
+export const PLAN_NOTICE = 'Weekly meal plans are on hold. You can still order a one-time box.';
