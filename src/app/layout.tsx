@@ -1,3 +1,4 @@
+import { ORDERING_PAUSED } from '@/lib/constants';
 import type { Metadata } from 'next';
 import { Lobster_Two, Roboto } from 'next/font/google';
 import Link from 'next/link';
@@ -41,7 +42,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <CartProvider>
           <Header />
           <main className="min-h-screen">{children}</main>
-          <CartDrawer />
+          {!ORDERING_PAUSED && <CartDrawer />}
           <footer className="border-t border-brand-plum/15 bg-brand-plum text-white">
             <div className="mx-auto grid max-w-7xl gap-9 px-4 py-12 sm:px-6 md:grid-cols-[1.2fr_.8fr_.8fr] md:py-14">
               <div className="max-w-md">

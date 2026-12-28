@@ -1,4 +1,3 @@
-import { SUBSCRIPTIONS_PAUSED, PLAN_NOTICE } from '@/lib/constants';
 import { createOrderCheckout } from '@/lib/account/payments';
 import { subscriptionAccess } from '@/lib/account/subscription-access';
 import { stripeClient } from '@/lib/account/server';
@@ -18,6 +17,7 @@ import { SALES_TAX_BPS } from '@/lib/sales-tax';
 import { NextResponse } from 'next/server';
 import { createAdminClient, createSessionClient } from '@/lib/supabase/server';
 import {
+  ORDERING_PAUSED, ORDERING_NOTICE, SUBSCRIPTIONS_PAUSED, PLAN_NOTICE,
   MEAL_DELIVERY_FEE_CENTS,
   normalizeDeliveryZip,
   isInDeliveryArea,
@@ -175,6 +175,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  if (ORDERING_PAUSED) return NextResponse.json({ error: ORDERING_NOTICE }, { status: 403 });
   let rawBody: unknown;
   try {
     rawBody = await request.json();

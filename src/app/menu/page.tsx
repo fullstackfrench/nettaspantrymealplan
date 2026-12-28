@@ -1,3 +1,5 @@
+import MealPlanNotice from '@/components/MealPlanNotice';
+import { ORDERING_PAUSED } from '@/lib/constants';
 import { SUBSCRIPTIONS_PAUSED } from '@/lib/constants';
 import MenuBrowser from '@/components/MenuBrowser';
 import { getActiveSubscriptionPlans, getWeeklyMenuMeals } from '@/lib/catalog';
@@ -8,6 +10,7 @@ import type { Meal, PublicSubscriptionPlan } from '@/lib/types';
 export const revalidate = 60;
 
 export default async function MenuPage() {
+  if (ORDERING_PAUSED) return <MealPlanNotice />;
   let meals: Meal[] = [];
   let plans: PublicSubscriptionPlan[] = [];
   const access = SUBSCRIPTIONS_PAUSED ? null : await subscriptionAccess().catch(() => null);

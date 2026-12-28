@@ -1,5 +1,5 @@
 'use client';
-import { SUBSCRIPTIONS_PAUSED, PLAN_NOTICE } from '@/lib/constants';
+import { ORDERING_PAUSED, SUBSCRIPTIONS_PAUSED, PLAN_NOTICE } from '@/lib/constants';
 import MealInstructions from '@/components/MealInstructions';
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -283,7 +283,7 @@ export default function AccountDashboard({
                   </div>
                 ) : (
                   <div className="flex flex-wrap gap-2">
-                    {order.status === 'pending' && !(SUBSCRIPTIONS_PAUSED && order.order_type === 'subscription') && (
+                    {!ORDERING_PAUSED && order.status === 'pending' && !(SUBSCRIPTIONS_PAUSED && order.order_type === 'subscription') && (
                       <button
                         disabled={busy}
                         type="button"

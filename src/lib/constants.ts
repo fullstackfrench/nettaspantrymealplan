@@ -54,5 +54,7 @@ export function formatCents(cents: number): string {
 }
 
 // Set to false and redeploy to reopen plans. Stripe renewals are managed separately.
+export const ORDERING_PAUSED = true;
+export const ORDERING_NOTICE = 'Ordering is closed for the winter harvest. We’ll see you in 2027.';
 export const SUBSCRIPTIONS_PAUSED = true;
-export const PLAN_NOTICE = 'Weekly meal plans are on hold. You can still order a one-time box.';
+export const PLAN_NOTICE = ORDERING_PAUSED ? ORDERING_NOTICE : 'Weekly meal plans are on hold. You can still order a one-time box.';

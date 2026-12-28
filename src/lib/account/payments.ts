@@ -1,4 +1,4 @@
-import { SUBSCRIPTIONS_PAUSED, PLAN_NOTICE } from '@/lib/constants';
+import { ORDERING_PAUSED, ORDERING_NOTICE, SUBSCRIPTIONS_PAUSED, PLAN_NOTICE } from '@/lib/constants';
 import 'server-only';
 import { ensurePlanPrice } from './plan-prices';
 import { createAdminClient } from '@/lib/supabase/server';
@@ -21,6 +21,7 @@ export async function createOrderCheckout(
   successPath = '/account?notice=payment',
   reuseCustomer = true,
 ) {
+  if (ORDERING_PAUSED) throw new Error(ORDERING_NOTICE);
   const admin = createAdminClient();
   const { data: order, error } = await admin
     .from('orders')

@@ -1,3 +1,5 @@
+import MealPlanNotice from '@/components/MealPlanNotice';
+import { ORDERING_PAUSED } from '@/lib/constants';
 import { SUBSCRIPTIONS_PAUSED } from '@/lib/constants';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -8,6 +10,7 @@ import { getActiveSubscriptionPlans } from '@/lib/catalog';
 export const revalidate = 60;
 
 export default async function HomePage() {
+  if (ORDERING_PAUSED) return <MealPlanNotice />;
   const plans = await getActiveSubscriptionPlans();
   return (
     <>

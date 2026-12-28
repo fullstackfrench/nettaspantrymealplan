@@ -1,3 +1,5 @@
+import MealPlanNotice from '@/components/MealPlanNotice';
+import { ORDERING_PAUSED } from '@/lib/constants';
 import type { Metadata } from "next";
 import HolidayHero from "@/components/HolidayHero";
 import HolidayMealBuilder from "@/components/HolidayMealBuilder";
@@ -30,6 +32,7 @@ const menu = [
 ];
 
 export default async function HolidayPage() {
+  if (ORDERING_PAUSED) return <MealPlanNotice />;
   const { settings, installed } = await getHolidaySettings();
   const paymentsReady =
     installed &&

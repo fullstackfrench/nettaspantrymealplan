@@ -42,7 +42,7 @@ test('new one-time and subscription checkouts store zero delivery despite browse
         '@/lib/account/stripe-subscriptions': { reconcileCustomerSubscriptions: async () => false }, '@/lib/minimum-order': minimum,
         '@/lib/account/minimum-order': { assertSelectionMinimum: async () => {} },
         '@/lib/account/ordering-policy': { assertWeeklyOrderingOpen: async () => {} },
-        '@/lib/sales-tax': tax, '@/lib/constants': { ...constants, SUBSCRIPTIONS_PAUSED: false },
+        '@/lib/sales-tax': tax, '@/lib/constants': { ...constants, ORDERING_PAUSED: false, SUBSCRIPTIONS_PAUSED: false },
         'next/server': { NextResponse: { json: (body, options = {}) => ({ body, status: options.status ?? 200 }) } },
         '@/lib/supabase/server': { createAdminClient: () => db, createSessionClient: () => ({ auth: { getUser: async () => ({ data: { user: mode === 'subscription' ?
           { id: 'user', email: 'verified@example.test', email_confirmed_at: 'yes' } : null } }) } }) },
@@ -125,7 +125,7 @@ test('subscription checkout requires verified sign-in and stops if Stripe finds 
       },
       '@/lib/minimum-order': minimum, '@/lib/account/minimum-order': {},
       '@/lib/account/ordering-policy': { assertWeeklyOrderingOpen: async () => {} },
-      '@/lib/sales-tax': tax, '@/lib/constants': { ...constants, SUBSCRIPTIONS_PAUSED: paused },
+      '@/lib/sales-tax': tax, '@/lib/constants': { ...constants, ORDERING_PAUSED: false, SUBSCRIPTIONS_PAUSED: paused },
       'next/server': { NextResponse: { json: (body, options = {}) => ({ body, status: options.status ?? 200 }) } },
       '@/lib/supabase/server': {
         createAdminClient: () => ({ from: () => q, rpc() { assert.fail('Should not reserve checkout'); } }),

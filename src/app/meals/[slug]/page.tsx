@@ -1,3 +1,5 @@
+import MealPlanNotice from '@/components/MealPlanNotice';
+import { ORDERING_PAUSED } from '@/lib/constants';
 import { SUBSCRIPTIONS_PAUSED } from '@/lib/constants';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -7,6 +9,7 @@ import { formatCents } from '@/lib/constants';
 export const revalidate = 60;
 
 export default async function MealDetailPage({ params }: { params: { slug: string } }) {
+  if (ORDERING_PAUSED) return <MealPlanNotice />;
   const meal = await getPublicMealBySlug(params.slug);
   if (!meal) notFound();
   const oneTimeSizes = (meal.meal_sizes ?? []).filter((size) => size.is_available_for_one_time);

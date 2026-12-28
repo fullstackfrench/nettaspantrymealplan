@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient, createSessionClient } from '@/lib/supabase/server';
 import { weeklyOrderingPolicy } from '@/lib/account/ordering-policy';
-import { GLASS_CONTAINER_DEPOSIT_CENTS } from '@/lib/constants';
+import { ORDERING_PAUSED, GLASS_CONTAINER_DEPOSIT_CENTS } from '@/lib/constants';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,7 +17,7 @@ export async function GET() {
       if (customer.error) throw customer.error;
       paid = Boolean(customer.data?.glass_fee_paid_at);
     }
-    return NextResponse.json({ orderingOpen: Boolean(policy?.ordering_open), closesAt: policy?.closes_at ?? null,
+    return NextResponse.json({ orderingOpen: !ORDERING_PAUSED && Boolean(policy?.ordering_open), closesAt: policy?.closes_at ?? null,
       glassFeeCents: paid ? 0 : GLASS_CONTAINER_DEPOSIT_CENTS }, { headers });
   } catch {
     return NextResponse.json({ error: 'Ordering availability could not be checked.' }, { status: 503, headers });

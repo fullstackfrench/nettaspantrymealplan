@@ -1,4 +1,5 @@
 'use client';
+import { ORDERING_PAUSED } from '@/lib/constants';
 
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
@@ -107,7 +108,7 @@ export default function Header() {
           {accountLinks}
         </nav>
 
-        <Link
+        {!ORDERING_PAUSED && <Link
           href="/checkout"
           className="flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-brand-plum px-4 py-2.5 text-sm font-bold text-white shadow-soft transition hover:bg-[#542043] hover:shadow-lift sm:px-5"
           aria-label={`Cart${totalMeals > 0 ? ` with ${totalMeals} meals` : ''}`}
@@ -119,7 +120,7 @@ export default function Header() {
               {totalMeals}
             </span>
           )}
-        </Link>
+        </Link>}
 
         <button
           type="button"

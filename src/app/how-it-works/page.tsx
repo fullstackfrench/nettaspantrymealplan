@@ -1,8 +1,11 @@
+import MealPlanNotice from '@/components/MealPlanNotice';
+import { ORDERING_PAUSED } from '@/lib/constants';
 import { SUBSCRIPTIONS_PAUSED, PLAN_NOTICE } from '@/lib/constants';
 import Link from 'next/link';
 import { GLASS_CONTAINER_DEPOSIT_CENTS, formatCents } from '@/lib/constants';
 
 export default function HowItWorksPage() {
+  if (ORDERING_PAUSED) return <MealPlanNotice />;
   return (
     <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6 sm:py-14">
       <div className="rounded-[1.5rem] border border-brand-plum/10 bg-white p-6 shadow-soft sm:p-9">

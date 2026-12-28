@@ -1,3 +1,4 @@
+import { ORDERING_PAUSED, ORDERING_NOTICE } from '@/lib/constants';
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
 import { getHolidaySettings } from "@/lib/holiday-settings";
@@ -6,6 +7,7 @@ import { holidayOrigin, startHolidayCheckout } from "@/lib/holiday-payments";
 import { SALES_TAX_BPS } from '@/lib/sales-tax';
 
 export async function POST(request: Request) {
+  if (ORDERING_PAUSED) return NextResponse.json({ error: ORDERING_NOTICE }, { status: 403 });
   if (request.headers.get("origin") !== holidayOrigin())
     return NextResponse.json(
       { error: "Invalid request origin." },

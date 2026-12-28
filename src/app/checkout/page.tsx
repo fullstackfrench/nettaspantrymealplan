@@ -1,5 +1,7 @@
 'use client';
 
+import MealPlanNotice from '@/components/MealPlanNotice';
+import { ORDERING_PAUSED } from '@/lib/constants';
 import MealInstructions from '@/components/MealInstructions';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -13,6 +15,11 @@ import { isInDeliveryArea, formatCents } from '@/lib/constants';
 import { meetsOrderMinimum, MINIMUM_ORDER_CENTS, MINIMUM_ORDER_MESSAGE } from '@/lib/minimum-order';
 
 export default function CheckoutPage() {
+  if (ORDERING_PAUSED) return <MealPlanNotice />;
+  return <CheckoutForm />;
+}
+
+function CheckoutForm() {
   const {
     lines,
     remove,
